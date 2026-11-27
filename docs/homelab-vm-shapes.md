@@ -42,3 +42,37 @@ Declare the three variables in the Stack and set them in its gitignored `terrafo
 
 - A guest with no balloon setting on the live VM may plan a change to its balloon value. Fix the Stack to match; never change the live guest.
 - Read-only identifiers (SMBIOS UUID, VM generation ID) are never set by a module.
+
+## Create a new VM (checklist)
+
+Every guest gets its own SSH key pair in `~/.ssh/HomeServer/` on the operator machine. The folder is outside the repository. Never commit a key.
+
+1. Choose the shape and copy the nearest Stack (`stacks/_template`, or a Stack of the same Role). Write the Stack's `main.tf`, `variables.tf` and `terraform.tfvars.example` with placeholders only.
+2. Make the key pair. Name it after the Role:
+   ```sh
+   ssh-keygen -t ed25519 -N "" -C "<role>-role" -f ~/.ssh/HomeServer/<role>
+   ```
+   The private file is `~/.ssh/HomeServer/<role>` (mode 600). The public file is `<role>.pub`.
+3. Fill the gitignored `terraform.tfvars`: node, VM ID, name, template ID, address, gateway, DNS servers. Put the public key in `ssh_public_keys`. Use one key only; Proxmox rejects two.
+4. Copy the pair to the controller, so Ansible can use it:
+   ```sh
+   scp ~/.ssh/HomeServer/<role> ~/.ssh/HomeServer/<role>.pub <controller>:.ssh/HomeServer/
+   ssh <controller> chmod 600 .ssh/HomeServer/<role>
+   ```
+5. Run `terraform init -backend=false`, `terraform validate` and `terraform plan`. The plan must add exactly one guest. Then apply. The apply waits for the guest agent, which Baseline installs, so run Baseline while it waits.
+6. Add the Stack to `ROLE_GROUPS` in `ansible/inventory/generate.py`, then run `python3 ansible/inventory/generate.py`.
+7. Add the Role to the gitignored `ansible/inventory/connection.yml` with `ansible_user: administrator` and `ansible_ssh_private_key_file: ~/.ssh/HomeServer/<role>`. Add the same entry, with placeholders, to `connection.example.yml`.
+8. If the guest must trust only its own key, set `baseline_admin_authorized_keys` to that public key in the gitignored `host_vars/<host>.yml`. Baseline adds keys; it never removes the cloud-init key.
+9. Run Baseline from the controller: `ansible-playbook playbooks/site.yml --limit <host>`. Check that SSH works with the Role key and that `sudo -n true` succeeds.
+10. Run `scripts/backup-tfstate.sh` so the new state file is copied. Update the docs that list guests (see `docs/proxmox-inventory.md`).
+
+### Keys that live on other hosts
+- The controller keeps older per-guest keys in `~/.ssh/ansible/`. Copy any that are missing into the Mac folder: `scp <controller>:.ssh/ansible/<key> <controller>:.ssh/ansible/<key>.pub ~/.ssh/HomeServer/`. Keep mode 600 on the private file.
+- Compare keys by fingerprint, not by name: `ssh-keygen -lf <key>`. The same fingerprint means the same key.
+- Test a key with one login only: `ssh -i ~/.ssh/HomeServer/<key> -o IdentitiesOnly=yes -o BatchMode=yes <user>@<host> true`. Many wrong tries can trip fail2ban on a guest that has Baseline.
+
+### A rebuilt guest shows a changed host key
+SSH stops with `REMOTE HOST IDENTIFICATION HAS CHANGED`. A rebuilt guest causes this, but an attacker could too. Check first:
+1. Read the key from two machines: `ssh-keyscan -t ed25519 <ip> | ssh-keygen -lf -` on the Mac and on the controller.
+2. If both show the same fingerprint, run `ssh-keygen -R <ip>` on each machine and scan again with `ssh-keyscan -t ed25519 -H <ip> >> ~/.ssh/known_hosts`.
+

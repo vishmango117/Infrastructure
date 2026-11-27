@@ -40,6 +40,7 @@ Real values never go in the repository. Each private file has a committed `.exam
 | `ansible/inventory/hosts.yml` | Generated inventory (addresses, VM IDs) |
 | `ansible/inventory/addresses.yml` | Addresses Terraform cannot know (guests with no cloud-init address and no guest agent) |
 | `ansible/inventory/connection.yml` | Per-group SSH user and key |
+| `~/.ssh/HomeServer/` (operator machine, outside the repository) | One SSH key pair per Role. The controller holds copies in its own `~/.ssh/HomeServer/`. See "Create a new VM" in `docs/homelab-vm-shapes.md` |
 | `ansible/inventory/group_vars/all/private.yml` | Admin public keys, k3s join token and networks, internal domain, per-project `.env` values, NAS credentials |
 | `ansible/inventory/group_vars/dns/private.yml` | AdGuard admin values, upstream resolvers and DNS records |
 
