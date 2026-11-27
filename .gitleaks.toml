@@ -9,6 +9,11 @@ useDefault = true
 id = "private-ipv4"
 description = "RFC 1918 IPv4 address. Use 192.0.2.0/24 (documentation range) in committed files."
 regex = '''\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b'''
+[[rules.allowlists]]
+# Network base addresses of the three RFC 1918 ranges, so firewall and proxy deny lists can name them.
+# 10.89.0.0 is Podman's default network, named in the DSH firewall rules.
+# shortcut: matches the base address with any prefix length (gitleaks matches the address, not "/8"); a real host address still fails.
+regexes = ['''^(?:10\.0\.0\.0|172\.16\.0\.0|192\.168\.0\.0|10\.89\.0\.0)$''']
 
 [[rules]]
 id = "tailscale-ipv4"

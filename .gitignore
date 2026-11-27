@@ -12,9 +12,14 @@ secrets/
 *.retry
 **/inventory/hosts.yml
 **/inventory/hosts.yaml
+**/inventory/addresses.yml
+**/inventory/connection.yml
+!**/inventory/*.example.yml
 **/host_vars/*.yml
 !**/host_vars/*.example.yml
 vault-password-file
+**/group_vars/**/private.yml
+!**/group_vars/**/private.example.yml
 
 # Terraform
 **/.terraform/*
@@ -52,3 +57,11 @@ docs/private/
 
 # Wayfinder drafts (published to GitHub issues after review)
 .wayfinder/
+
+# Python bytecode and agent tool folders
+__pycache__/
+*.pyc
+.claude/
+.omp/
+.pi/
+.hermes/
