@@ -1,0 +1,44 @@
+# Copy to terraform.tfvars (gitignored) and fill in real values.
+pm_endpoint     = "https://pve.example.invalid:8006/"
+pm_api_token    = "user@realm!token-name=00000000-0000-0000-0000-000000000000"
+ssh_public_keys = ["ssh-ed25519 AAAA... replace-me"]
+dns_servers     = ["192.0.2.53"]
+
+nodes = {
+  control-01 = {
+    node_name      = "node-a"
+    vm_id          = 0 # replace with the real VM ID
+    name           = "control-01"
+    template_vm_id = 0 # replace with the template's VM ID on that node
+    cores          = 2
+    memory         = 2048
+    disk_size      = 16
+    ipv4_address   = "192.0.2.10/24"
+    ipv4_gateway   = "192.0.2.1"
+    tags           = ["k8s", "control-plane"]
+  }
+  worker-01 = {
+    node_name      = "node-b"
+    vm_id          = 0
+    name           = "worker-01"
+    template_vm_id = 0
+    cores          = 2
+    memory         = 4096
+    disk_size      = 16
+    ipv4_address   = "192.0.2.11/24"
+    ipv4_gateway   = "192.0.2.1"
+    tags           = ["k8s", "worker"]
+  }
+  worker-02 = {
+    node_name      = "node-c"
+    vm_id          = 0
+    name           = "worker-02"
+    template_vm_id = 0
+    cores          = 2
+    memory         = 4096
+    disk_size      = 16
+    ipv4_address   = "192.0.2.12/24"
+    ipv4_gateway   = "192.0.2.1"
+    tags           = ["k8s", "worker"]
+  }
+}
