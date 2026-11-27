@@ -1,0 +1,56 @@
+schema: spec-driven
+githubCopilot:
+  cloudAgent: true
+
+context: |
+  Documentation is part of every change. Update the matching file in docs/ in the same change as the code.
+  Committed files carry placeholders only: no IP addresses, MACs, VM IDs, tokens or passwords.
+  Name a secret by its file and variable, never by its value.
+  The Obsidian vault (Projects/Infrastructure) explains the repository. The repository is the source of truth.
+  Generated notes: Deployed/VM-List.md, Deployed/DNS-Records.md and Deployed/Current-Deployment.md (hold live addresses and credentials, private), Reference/ and Guides/,
+  written by scripts/obsidian-export.py, which refuses to write inside the repository.
+  Hand-written notes: Architecture/, Codebase/, Decisions/ and Deployed/Known-Issues.md, with no addresses or secrets.
+  Every tool the repository uses has a guide in docs/guides/. Add or update the guide when you add or change a tool.
+
+rules:
+  tasks:
+    - End the task list with a documentation task that names the docs/ files and vault notes the change affects.
+
+operations:
+  apply:
+    guidance:
+      - After the last task, run the vault export (see README, section Documentation) and update the affected hand-written notes.
+  archive:
+    guidance:
+      - Before archiving, add or update the Decision note for the change with its status, task count and any changes made after deployment.
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
