@@ -1,0 +1,33 @@
+# Copy to terraform.tfvars (gitignored) and fill in real values.
+pm_endpoint  = "https://pve.example.invalid:8006/"
+pm_api_token = "user@realm!token-name=00000000-0000-0000-0000-000000000000"
+
+ssh_public_keys = ["ssh-ed25519 replace-me"]
+dns_servers     = ["example.invalid"]
+
+# dns-1 is the primary resolver; dns-2 is the secondary resolver.
+# Each uses the Golden image template on its own node.
+nodes = {
+  dns-1 = {
+    node_name       = "pve"
+    vm_id           = 0 # replace with a free real VM ID
+    name            = "dns-01"
+    template_vm_id  = 0 # replace with the Golden image template on pve
+    mac_address     = "00:00:00:00:00:00"
+    ipv4_address    = "203.0.113.10/24"
+    ipv4_gateway    = "203.0.113.254"
+    tags            = ["dns"]
+    description     = "AdGuard Home resolver (micro)"
+  }
+  dns-2 = {
+    node_name       = "example.invalid"
+    vm_id           = 0
+    name            = "dns-02"
+    template_vm_id  = 0 # replace with the Golden image template on the second node
+    mac_address     = "00:00:00:00:00:00"
+    ipv4_address    = "203.0.113.11/24"
+    ipv4_gateway    = "203.0.113.254"
+    tags            = ["dns"]
+    description     = "AdGuard Home resolver (micro)"
+  }
+}

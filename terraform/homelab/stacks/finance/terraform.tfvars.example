@@ -1,0 +1,9 @@
+# Copy to terraform.tfvars (gitignored) and fill in real values.
+pm_endpoint  = "https://pve.example.invalid:8006/"
+pm_api_token = "user@realm!token-name=00000000-0000-0000-0000-000000000000"
+
+node_name   = "node-a"
+vm_id       = 0 # replace with the real VM ID
+name        = "example"
+mac_address = "00:00:00:00:00:00"
+installer_iso = "local:iso/example.iso"

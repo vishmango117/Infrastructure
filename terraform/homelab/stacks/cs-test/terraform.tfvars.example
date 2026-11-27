@@ -1,0 +1,13 @@
+# Copy to terraform.tfvars (gitignored) and fill in real values.
+pm_endpoint  = "https://pve.example.invalid:8006/"
+pm_api_token = "user@realm!token-name=00000000-0000-0000-0000-000000000000"
+
+node_name      = "example.invalid"
+vm_id          = 0 # pick a free ID
+name           = "CS-Test"
+template_vm_id = 9003
+mac_address    = "00:00:00:00:00:00" # generate once, then never change it
+ipv4_address   = "198.51.100.202/24"
+ipv4_gateway   = "198.51.100.254"
+ssh_public_keys = ["ssh-ed25519 AAAA... replace-me"]
+dns_servers     = ["8.8.8.8", "1.1.1.1"]
