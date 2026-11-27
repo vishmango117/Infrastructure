@@ -1,0 +1,60 @@
+# Managed by Ansible (compose_services role). AdGuard Home resolver with Traefik in front of its admin page.
+# AdGuard Home's data (./adguard/confdir) is restored from backup, not created here.
+# Traefik's config files must be supplied (see docs/ansible.md).
+# Environment (compose_services_env.routing_dns): SUBDOMAIN_NAME, DOMAIN_NAME.
+services:
+  adguardhome:
+    container_name: adguardhome
+    image: adguard/adguardhome:{{ adguard_image_tag }}
+    environment:
+      TZ: "{{ compose_services_timezone }}"
+    ports:
+      - "53:53/tcp"
+      - "53:53/udp"
+      - "127.0.0.1:3000:80"
+    volumes:
+      - ./adguard/confdir:/opt/adguardhome/conf
+    restart: unless-stopped
+    networks:
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.adguardhome.rule=Host(`{{ compose_services_host_label }}.{{ compose_services_domain }}`)"
+      - "traefik.http.routers.adguardhome.entrypoints=websecure"
+      - "traefik.http.routers.adguardhome.tls=true"
+      - "traefik.http.routers.adguardhome.tls.certresolver=letsencrypt"
+      - "traefik.http.services.adguardhome.loadbalancer.server.port=80"
+      - "traefik.docker.network=proxy"
+
+  reverse-proxy:
+    image: traefik:v3.7
+    container_name: traefik
+    ports:
+      - 443:443
+      - 8082:8080
+    networks:
+      - proxy
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - ./config/traefik.yml:/traefik.yml:ro
+      - ./config/acme.json:/acme.json
+      - ./config/config.yml:/config.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.traefik.entrypoints=http"
+      - "traefik.http.routers.traefik.rule=Host(`${SUBDOMAIN_NAME}.${DOMAIN_NAME}`)"
+      - "traefik.http.middlewares.agent-https-redirect.redirectscheme.scheme=https"
+      - "traefik.http.routers.traefik.middlewares=agent-https-redirect"
+      - "traefik.docker.network=proxy"
+      - "traefik.http.routers.traefik-secure.entrypoints=https"
+      - "traefik.http.routers.traefik-secure.rule=Host(`${SUBDOMAIN_NAME}.${DOMAIN_NAME}`)"
+      - "traefik.http.routers.traefik-secure.tls=true"
+      - "traefik.http.routers.traefik-secure.tls.domains[0].main=${SUBDOMAIN_NAME}.${DOMAIN_NAME}"
+      - "traefik.http.routers.traefik-secure.tls.domains[0].sans=*.${DOMAIN_NAME}"
+      - "traefik.http.routers.traefik-secure.service=api@internal"
+
+networks:
+  proxy:
+    external: true

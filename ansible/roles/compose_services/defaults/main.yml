@@ -1,0 +1,17 @@
+---
+compose_services_root: /srv/services
+compose_services_owner: administrator
+# Project names to deploy; each needs templates/projects/<name>.yml.j2.
+compose_services_projects: []
+# Per-project environment values, {project: {KEY: value}}, from the gitignored private vars.
+compose_services_env: {}
+# Values the compose templates use. Domain and host label come from the private vars.
+compose_services_domain: ""
+compose_services_host_label: "{{ inventory_hostname }}"
+compose_services_media_root: /mnt/media
+compose_services_timezone: Etc/UTC
+# External Docker networks the projects expect.
+compose_services_networks:
+  - proxy
+# Directories under compose_services_root to create owned by the admin user, e.g. coreservices/jellyfin/config.
+compose_services_data_dirs: []

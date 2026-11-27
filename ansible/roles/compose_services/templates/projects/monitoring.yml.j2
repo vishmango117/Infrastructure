@@ -1,0 +1,44 @@
+{% import 'macros/traefik.j2' as t %}
+# Managed by Ansible (compose_services role). Container monitoring: cAdvisor and Grafana.
+# Prometheus and Redis are in the old compose file but are not running today, so they are not described here.
+services:
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:latest
+    container_name: cadvisor
+    restart: unless-stopped
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    ports:
+      - 8080:8080
+    networks:
+      - proxy
+      - monitoring
+    labels:
+{{ t.labels('cadvisor', 'contmetrics.' ~ compose_services_host_label ~ '.' ~ compose_services_domain, 8080) | indent(6, true) }}
+
+  grafana:
+    image: grafana/grafana
+    container_name: grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: "Admin"
+      GF_AUTH_DISABLE_SIGNOUT_MENU: "true"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    volumes:
+      - ./grafana/datasources:/etc/grafana/provisioning/datasources/
+    ports:
+      - "9100:3000"
+    networks:
+      - monitoring
+
+networks:
+  monitoring:
+    name: monitoringNetwork
+  proxy:
+    external: true

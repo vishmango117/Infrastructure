@@ -1,0 +1,14 @@
+{#- Traefik labels for an http-to-https routed service. Usage: {{ t.labels('jellyfin', 'jellyfin.' ~ domain, 8096) }} -#}
+{% macro labels(name, host, port) -%}
+- "traefik.enable=true"
+- "traefik.http.routers.{{ name }}.entrypoints=http"
+- "traefik.http.routers.{{ name }}.rule=Host(`{{ host }}`)"
+- "traefik.http.middlewares.{{ name }}-https-redirect.redirectscheme.scheme=https"
+- "traefik.http.routers.{{ name }}.middlewares={{ name }}-https-redirect"
+- "traefik.http.routers.{{ name }}-secure.entrypoints=https"
+- "traefik.http.routers.{{ name }}-secure.rule=Host(`{{ host }}`)"
+- "traefik.http.routers.{{ name }}-secure.tls=true"
+- "traefik.http.routers.{{ name }}-secure.service={{ name }}"
+- "traefik.http.services.{{ name }}.loadbalancer.server.port={{ port }}"
+- "traefik.docker.network=proxy"
+{%- endmacro %}

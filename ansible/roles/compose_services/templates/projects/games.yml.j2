@@ -1,0 +1,46 @@
+# Managed by Ansible (compose_services role). Game servers.
+services:
+  minecraft1:
+    image: itzg/minecraft-server
+    container_name: minecraft1
+    ports:
+      - 25564:25565
+    networks:
+      - game
+    environment:
+      - EULA=TRUE
+      - tty=true
+      - stdin_open=true
+    restart: unless-stopped
+    volumes:
+      - ./minecraft/data:/data
+
+  satisfactory-server:
+    container_name: satisfactory-server
+    hostname: satisfactory-server
+    image: wolveix/satisfactory-server:latest
+    ports:
+      - 7777:7777/udp
+      - 15000:15000/udp
+      - 15777:15777/udp
+    volumes:
+      - ./satisfactory/data:/config
+    networks:
+      - game
+    environment:
+      - MAXPLAYERS=4
+      - PGID=1000
+      - PUID=1000
+      - STEAMBETA=false
+      - ROOTLESS=false
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 15G
+        reservations:
+          memory: 8G
+
+networks:
+  game:
+    name: gameNetwork

@@ -1,0 +1,55 @@
+{% import 'macros/traefik.j2' as t %}
+# Managed by Ansible (compose_services role). Media players and the book server.
+services:
+  jellyfin:
+    image: jellyfin/jellyfin
+    container_name: jellyfin
+    user: 1000:1000
+    ports:
+      - 8096:8096
+      - 8920:8920
+    volumes:
+      - ./jellyfin/config:/config
+      - ./jellyfin/cache:/cache
+      - type: bind
+        source: {{ compose_services_media_root }}/TV
+        target: /tv
+        read_only: true
+      - type: bind
+        source: {{ compose_services_media_root }}/Movies
+        target: /movies
+        read_only: true
+      - {{ compose_services_media_root }}/Movies/optimized:/optimized
+    restart: unless-stopped
+    networks:
+      - proxy
+    labels:
+{{ t.labels('jellyfin', 'jellyfin.' ~ compose_services_domain, 8096) | indent(6, true) }}
+
+  books:
+    image: lscr.io/linuxserver/calibre-web:latest
+    container_name: books
+    networks:
+      - bookServer
+      - proxy
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ={{ compose_services_timezone }}
+      - DOCKER_MODS=linuxserver/mods:universal-calibre
+      - OAUTHLIB_RELAX_TOKEN_SCOPE=1
+      - ADVERTISE_IP=https://books.{{ compose_services_domain }}
+    volumes:
+      - ./books/config:/config
+      - ./books/library:/books
+    ports:
+      - 8090:8083
+    restart: unless-stopped
+    labels:
+{{ t.labels('books', 'books.' ~ compose_services_domain, 8083) | indent(6, true) }}
+
+networks:
+  proxy:
+    external: true
+  bookServer:
+    name: bookNetwork

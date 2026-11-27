@@ -1,0 +1,74 @@
+---
+- name: Refuse to deploy without a domain
+  ansible.builtin.assert:
+    that: compose_services_domain | length > 0
+    fail_msg: Set compose_services_domain in the gitignored private vars.
+    quiet: true
+  when: compose_services_projects | length > 0
+
+- name: Services root directory
+  ansible.builtin.file:
+    path: "{{ compose_services_root }}"
+    state: directory
+    owner: "{{ compose_services_owner }}"
+    group: "{{ compose_services_owner }}"
+    mode: "0755"
+
+- name: Project directories
+  ansible.builtin.file:
+    path: "{{ compose_services_root }}/{{ item }}"
+    state: directory
+    owner: "{{ compose_services_owner }}"
+    group: "{{ compose_services_owner }}"
+    mode: "0755"
+  loop: "{{ compose_services_projects }}"
+
+# Bind mounts Docker would create as root; containers running as the admin user cannot write them.
+- name: Writable data directories
+  ansible.builtin.file:
+    path: "{{ compose_services_root }}/{{ item }}"
+    state: directory
+    owner: "{{ compose_services_owner }}"
+    group: "{{ compose_services_owner }}"
+    mode: "0755"
+  loop: "{{ compose_services_data_dirs }}"
+
+- name: Compose files
+  ansible.builtin.template:
+    src: "projects/{{ item }}.yml.j2"
+    dest: "{{ compose_services_root }}/{{ item }}/compose.yml"
+    owner: "{{ compose_services_owner }}"
+    group: "{{ compose_services_owner }}"
+    mode: "0644"
+  loop: "{{ compose_services_projects }}"
+
+- name: Project environment files
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ compose_services_root }}/{{ item }}/.env"
+    owner: "{{ compose_services_owner }}"
+    group: "{{ compose_services_owner }}"
+    mode: "0600"
+  vars:
+    compose_services_project_env: "{{ compose_services_env[item] | default({}) }}"
+  loop: "{{ compose_services_projects }}"
+  when: (compose_services_env[item] | default({})) | length > 0
+  no_log: true
+
+- name: External Docker networks exist
+  ansible.builtin.command: docker network create {{ item }}
+  register: compose_services_network
+  failed_when: compose_services_network.rc != 0 and 'already exists' not in compose_services_network.stderr
+  changed_when: compose_services_network.rc == 0
+  loop: "{{ compose_services_networks }}"
+  when: not ansible_check_mode
+
+- name: Projects are up
+  community.docker.docker_compose_v2:
+    project_src: "{{ compose_services_root }}/{{ item }}"
+    files:
+      - compose.yml
+    state: present
+    pull: missing
+  loop: "{{ compose_services_projects }}"
+  ignore_errors: "{{ ansible_check_mode }}"
