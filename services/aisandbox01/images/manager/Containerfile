@@ -1,0 +1,25 @@
+# Manager image: the dispatch API and operator CLI. No workspace, no runtime socket.
+FROM docker.io/library/python:3.12-slim-bookworm@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends tini ca-certificates \
+ && rm -rf /var/lib/apt/lists/* \
+ && groupadd -g 10001 manager \
+ && useradd -u 10001 -g 10001 -M -d /nonexistent -s /usr/sbin/nologin manager \
+ && install -d -o 10001 -g 10001 /state /state/staging /logs /etc/manager \
+ && find / -xdev -perm /6000 -type f -exec chmod a-s {} +
+
+COPY manager /opt/manager
+ENV PYTHONPATH=/opt \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    REGISTRY_PATH=/etc/manager/registry.json \
+    STATE_DIR=/state \
+    LOG_DIR=/logs \
+    RUNNER_TOKEN_DIR=/run/secrets \
+    CLIENT_TOKEN_FILE=/run/secrets/client-token \
+    HEALTH_URL=http://127.0.0.1:8600/healthz
+
+USER 10001:10001
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["python3", "-m", "manager.server"]

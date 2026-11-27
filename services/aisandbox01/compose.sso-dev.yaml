@@ -1,0 +1,132 @@
+# Dev-only SSO harness: Keycloak + oauth2-proxy + token-gate in front of DSH.
+#   $COMPOSE -f compose.yaml -f compose.sso-dev.yaml up -d
+# Browser entry: http://${SSO_HOST:-localhost}:8443/  (set SSO_HOST/SSO_BIND for LAN or VPN access).
+# Defaults keep the local harness usable; a deployment supplies SSO_* secrets from its env file.
+# Plain HTTP on purpose: Chromium will not store cookies for an origin whose certificate it does not trust,
+# and the production TLS mode needs a CA-signed certificate. TLS is configured in the production profile.
+# Never use this file in production: it carries fixed dev credentials and `start-dev`.
+name: dsh
+
+services:
+  dsh:
+    # The listener is no longer published; only the SSO proxy can reach it.
+    ports: !reset []
+    environment:
+      DSH_HOST_ADDRESS: 198.19.0.10
+      DSH_PUBLIC_URL: http://${SSO_HOST:-localhost}:8443/
+      DSH_TRUSTED_HOSTS: ${SSO_HOSTS:-${SSO_HOST:-localhost}}:8443
+    tmpfs: !override
+      - /tmp:size=256m,nosuid,nodev,mode=1777
+    volumes:
+      - dsh-home:/home/dsh/.dsh
+      - dsh-run:/run/dsh
+    networks:
+      net-egress:
+        ipv4_address: 198.18.0.10
+      net-control: {}
+      net-proxy:
+        ipv4_address: 198.19.0.10
+
+  token-gate:
+    # The gate code lives in the image: `up -d` alone reuses a stale copy. Use `up -d --build` after
+    # editing dsh-profile/token-gate.mjs.
+    build:
+      context: .
+      dockerfile: images/dsh/Containerfile
+    image: localhost/dsh:latest
+    command: ["node", "/opt/dsh-profile/token-gate.mjs"]
+    user: "10002:10002"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 128
+    mem_limit: 256m
+    tmpfs:
+      - /tmp:size=32m,nosuid,nodev,mode=1777
+    environment:
+      DSH_UPSTREAM: http://198.19.0.10:3080
+      LAUNCH_TOKEN_FILE: /run/dsh/launch-token
+      PORT: "8081"
+    volumes:
+      - dsh-run:/run/dsh:ro
+    healthcheck:
+      # No `=>`/`<`/`>` here: the healthcheck runs through a shell, which would treat them as redirections.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8081/healthz').then(function(r){process.exit(r.ok?0:1)}).catch(function(){process.exit(1)})"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    networks: [net-proxy]
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0.7@sha256:4388e2379b7e870a447adbe7b80bd61f5fbf04e925832b19669fda4957f05a81
+    # The realm carries the browser authority, so it is rendered from a template at start.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - mkdir -p /opt/keycloak/data/import
+        && hosts="$${SSO_HOSTS:-$${SSO_HOST:-localhost}}"
+        && redirects=$(printf '%s' "$$hosts" | tr ',' '\n' | sed 's|.*|"http://&:8443/oauth2/callback",|' | tr -d '\n' | sed 's/,$$//')
+        && origins=$(printf '%s' "$$hosts" | tr ',' '\n' | sed 's|.*|"http://&:8443",|' | tr -d '\n' | sed 's/,$$//')
+        && sed -e "s|__REDIRECT_URIS__|$$redirects|" -e "s|__WEB_ORIGINS__|$$origins|"
+        -e "s|__SSO_CLIENT_SECRET__|$${SSO_CLIENT_SECRET:-dev-keycloak-secret}|"
+        -e "s|__SSO_OPERATOR_PASSWORD__|$${SSO_OPERATOR_PASSWORD:-operator}|" /realm/realm-dsh.json.tmpl
+        > /opt/keycloak/data/import/realm-dsh.json
+        && exec /opt/keycloak/bin/kc.sh start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${SSO_ADMIN_PASSWORD:-admin}
+      KC_HOSTNAME: http://${SSO_HOST:-localhost}:18081
+      KC_HTTP_ENABLED: "true"
+      SSO_HOST: ${SSO_HOST:-localhost}
+      SSO_HOSTS: ${SSO_HOSTS:-}
+      SSO_CLIENT_SECRET: ${SSO_CLIENT_SECRET:-dev-keycloak-secret}
+      SSO_OPERATOR_PASSWORD: ${SSO_OPERATOR_PASSWORD:-operator}
+    volumes:
+      - ./proxy/keycloak/realm-dsh.json.tmpl:/realm/realm-dsh.json.tmpl:ro
+    ports:
+      - "${SSO_BIND:-127.0.0.1}:18081:8080"
+    restart: unless-stopped
+    # A bridged network first: Podman only proxies published ports for containers that have one.
+    networks: [net-egress, net-proxy]
+
+  oauth2-proxy:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.7.1@sha256:f6a4aa83a27e316114bf79664302b1ffb2cc8ce697fb479273af4feb3fb16fe3
+    command:
+      - --provider=keycloak-oidc
+      - --client-id=dsh
+      - --client-secret=${SSO_CLIENT_SECRET:-dev-keycloak-secret}
+      - --oidc-issuer-url=http://${SSO_HOST:-localhost}:18081/realms/dsh
+      - --skip-oidc-discovery
+      - --login-url=http://${SSO_HOST:-localhost}:18081/realms/dsh/protocol/openid-connect/auth
+      - --redeem-url=http://keycloak:8080/realms/dsh/protocol/openid-connect/token
+      - --oidc-jwks-url=http://keycloak:8080/realms/dsh/protocol/openid-connect/certs
+      - --profile-url=http://keycloak:8080/realms/dsh/protocol/openid-connect/userinfo
+      - --cookie-secret=${SSO_COOKIE_SECRET:-MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=}
+      # Dev harness serves plain HTTP (self-signed certs stop Chromium storing cookies);
+      # the production profile runs TLS and keeps --cookie-secure.
+      - --cookie-secure=false
+      - --cookie-samesite=lax
+      - --code-challenge-method=S256
+      - --email-domain=*
+      - --upstream=http://token-gate:8081
+      - --http-address=0.0.0.0:4180
+      - --reverse-proxy=true
+      - --set-xauthrequest
+      - --skip-provider-button
+      - --whitelist-domain=${SSO_HOSTS:-${SSO_HOST:-localhost}}:8443,${SSO_HOSTS:-${SSO_HOST:-localhost}}:18081
+    ports:
+      - "${SSO_BIND:-127.0.0.1}:8443:4180"
+    restart: unless-stopped
+    networks: [net-egress, net-proxy]
+
+networks:
+  net-proxy:
+    internal: true
+    ipam:
+      config:
+        - subnet: 198.19.0.0/24
+
+volumes:
+  dsh-run:

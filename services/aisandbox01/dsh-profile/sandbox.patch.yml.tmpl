@@ -1,0 +1,212 @@
+# Deployment overlay for `dsh --profile web`. Applied as the last layer, so operator edits in the
+# Agent settings page cannot re-enable local execution inside an SB preset or the shipped ones.
+#
+# render.mjs fills in the inference URL and the model list at container start.
+
+# The default preset is the one with no tools: nothing executes until the operator picks a sandbox.
+- id: agent-preset-registry
+  config:
+    default: select-sandbox
+
+# Shipped presets mount local shell/file/subagent tools; this deployment keeps them selectable but empty.
+- id: preset-standard
+  config:
+    id: standard
+    order: 1
+    plugins: []
+
+- id: preset-ptc
+  config:
+    id: ptc
+    order: 2
+    plugins: []
+
+- id: preset-minimal
+  config:
+    id: minimal
+    order: 3
+    plugins: []
+
+- id: preset-cordis
+  config:
+    id: cordis
+    order: 4
+    plugins: []
+
+# Local inference. The base mounts llm-pi-ai dormant; this route fills it from the host env file.
+- id: llm-pi-ai
+  config:
+    providers:
+      lmstudio:
+        displayName: LM Studio
+        api: openai-completions
+        # LM Studio ignores auth, but the pi-ai adapter requires a credential reference.
+        apiKeyEnv: LMSTUDIO_API_KEY
+        baseURL: '__INFERENCE_BASE_URL__'
+        models:
+__LMSTUDIO_MODELS__
+      # Strata inference box, reached through the host's Tailscale forwarder (scripts/tailnet-forward.sh).
+      strata:
+        displayName: Strata
+        api: openai-completions
+        apiKeyEnv: STRATA_API_KEY
+        baseURL: '__STRATA_BASE_URL__'
+        models:
+__STRATA_MODELS__
+
+# One selectable option per sandbox. Each mounts the dispatch plugin bound to its sandbox, so the model
+# has no parameter that could choose a different environment.
+- insert:
+    - id: preset-select-sandbox
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: select-sandbox
+        name: Select a sandbox
+        description: No execution until the operator picks a sandbox.
+        order: 0
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: >-
+                This session has no sandbox selected, so you have no tool that runs commands or reads
+                files. Tell the operator to select one of SB1 General, SB2 Research, SB3 Development,
+                SB4 Claude or SB5 Strata before asking you to execute anything.
+
+    - id: preset-sb1
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: sb1
+        name: SB1 General
+        description: Routine private work in the general sandbox.
+        order: 10
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: >-
+                You work in sandbox SB1 General. Use sandbox_run and sandbox_read_file for everything
+                that touches a machine; there is no local shell.
+          - id: sandbox-dispatch
+            name: '@dsh-local/sandbox-dispatch'
+            config:
+              sandboxId: SB1
+              managerUrl: 'http://sandbox-manager:8600'
+              tokenFile: /run/secrets/client-token
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+
+    - id: preset-sb2
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: sb2
+        name: SB2 Research
+        description: Web research and downloaded files in the research sandbox.
+        order: 11
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: >-
+                You work in sandbox SB2 Research, which has controlled internet access. Use sandbox_run
+                and sandbox_read_file for everything that touches a machine; there is no local shell.
+          - id: sandbox-dispatch
+            name: '@dsh-local/sandbox-dispatch'
+            config:
+              sandboxId: SB2
+              managerUrl: 'http://sandbox-manager:8600'
+              tokenFile: /run/secrets/client-token
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+
+    - id: preset-sb3
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: sb3
+        name: SB3 Development
+        description: Builds, package installation and tests in the development sandbox.
+        order: 12
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: >-
+                You work in sandbox SB3 Development, which has build tools and package registries. Use
+                sandbox_run and sandbox_read_file for everything that touches a machine; there is no
+                local shell.
+          - id: sandbox-dispatch
+            name: '@dsh-local/sandbox-dispatch'
+            config:
+              sandboxId: SB3
+              managerUrl: 'http://sandbox-manager:8600'
+              tokenFile: /run/secrets/client-token
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+
+    - id: preset-sb5
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: sb5
+        name: SB5 Strata
+        description: Work against the strata inference box over the host's Tailscale network.
+        order: 14
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: >-
+                You work in sandbox SB5 Strata. It reaches the strata inference box through the host's
+                Tailscale network; STRATA_BASE_URL and STRATA_API_KEY are already set in its environment.
+                Use sandbox_run and sandbox_read_file for everything that touches a machine; there is no
+                local shell.
+          - id: sandbox-dispatch
+            name: '@dsh-local/sandbox-dispatch'
+            config:
+              sandboxId: SB5
+              managerUrl: 'http://sandbox-manager:8600'
+              tokenFile: /run/secrets/client-token
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+
+    - id: preset-sb4
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: sb4
+        name: SB4 Claude
+        description: Delegated Claude execution in the Claude sandbox.
+        order: 13
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: >-
+                You work in sandbox SB4 Claude. Use sandbox_run and sandbox_read_file for everything that
+                touches a machine; there is no local shell.
+          - id: sandbox-dispatch
+            name: '@dsh-local/sandbox-dispatch'
+            config:
+              sandboxId: SB4
+              managerUrl: 'http://sandbox-manager:8600'
+              tokenFile: /run/secrets/client-token
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'

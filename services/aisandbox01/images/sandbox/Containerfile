@@ -1,0 +1,47 @@
+# Sandbox image for SB1–SB4. VARIANT selects the final stage: general (SB1, SB2), development (SB3), claude (SB4).
+# Base images are pinned by multi-arch index digest so arm64 (macOS Podman) and amd64 (Ubuntu) build from the same source.
+ARG VARIANT=general
+
+FROM docker.io/library/node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54 AS node
+
+FROM docker.io/library/python:3.12-slim-bookworm@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df AS base
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends tini git curl ca-certificates \
+ && rm -rf /var/lib/apt/lists/* \
+ && groupadd -g 10001 sandbox \
+ && useradd -u 10001 -g 10001 -m -d /home/sandbox -s /bin/bash sandbox \
+ && install -d -o 10001 -g 10001 /workspace
+ENV PATH=/home/sandbox/.local/bin:/home/sandbox/.npm-global/bin:$PATH \
+    NPM_CONFIG_PREFIX=/home/sandbox/.npm-global \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/opt
+COPY manager /opt/manager
+WORKDIR /workspace
+
+FROM base AS general
+
+FROM base AS development
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends build-essential \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+ && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+
+FROM base AS claude
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+ && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+
+FROM ${VARIANT}
+# setuid/setgid audit (task 2.2): Debian slim ships su, mount, umount, passwd, chsh, chfn, gpasswd, newgrp,
+# and the chage/expiry/unix_chkpwd setgid helpers. They are inert under no-new-privileges; the bits are
+# stripped anyway, and `find / -xdev -perm /6000 -type f` returns nothing in the built image.
+RUN find / -xdev -perm /6000 -type f -exec chmod a-s {} +
+USER 10001:10001
+ENTRYPOINT ["/usr/bin/tini", "--"]
+# The in-sandbox runner replaces the idle process: the manager reaches it on the sandbox network.
+CMD ["python3", "-m", "manager.runner"]

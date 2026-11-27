@@ -1,0 +1,313 @@
+# DSH multi-sandbox stack. Host-specific values come only from the env file:
+#   $COMPOSE --env-file env/<host>.env up -d     (COMPOSE = "podman compose" or "docker compose")
+name: dsh
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
+x-proxy-env: &proxy-env
+  HTTP_PROXY: http://egress-proxy:3128
+  HTTPS_PROXY: http://egress-proxy:3128
+  http_proxy: http://egress-proxy:3128
+  https_proxy: http://egress-proxy:3128
+  NO_PROXY: localhost,127.0.0.1
+  no_proxy: localhost,127.0.0.1
+
+x-sandbox: &sandbox
+  user: "10001:10001"
+  read_only: true
+  cap_drop: [ALL]
+  # AppArmor's containers-default profile denies signals to crun on Ubuntu, which breaks
+  # process cancellation inside the sandboxes; NNP, cap_drop and seccomp still apply.
+  security_opt: [no-new-privileges:true, apparmor=unconfined]
+  pids_limit: ${PIDS_LIMIT:?set PIDS_LIMIT in the env file}
+  tmpfs:
+    - /tmp:size=512m,noexec,nosuid,nodev,mode=1777
+  restart: unless-stopped
+  logging: *logging
+  environment: *proxy-env
+
+x-sandbox-healthcheck: &sandbox-healthcheck
+  interval: 10s
+  timeout: 5s
+  retries: 5
+  start_period: 10s
+
+services:
+  sb1-general:
+    <<: *sandbox
+    build:
+      context: .
+      dockerfile: images/sandbox/Containerfile
+      args: {VARIANT: general}
+    image: localhost/dsh-sandbox:general
+    hostname: sb1-general
+    mem_limit: ${SB1_MEM:?}
+    cpus: ${SB1_CPUS:?}
+    environment:
+      <<: *proxy-env
+      INFERENCE_URL: http://${INFERENCE_HOST:?}:1234/v1
+      RUNNER_TOKEN_FILE: /run/secrets/runner-token-sb1
+      HEALTH_URL: http://127.0.0.1:8700/health
+      HEALTH_TOKEN_FILE: /run/secrets/runner-token-sb1
+    secrets: [runner-token-sb1]
+    healthcheck:
+      <<: *sandbox-healthcheck
+      test: ["CMD", "python3", "-m", "manager.healthcheck"]
+    volumes: [ws-general:/workspace]
+    networks: [net-sb1]
+
+  sb2-research:
+    <<: *sandbox
+    build:
+      context: .
+      dockerfile: images/sandbox/Containerfile
+      args: {VARIANT: general}
+    image: localhost/dsh-sandbox:general
+    hostname: sb2-research
+    mem_limit: ${SB2_MEM:?}
+    cpus: ${SB2_CPUS:?}
+    environment:
+      <<: *proxy-env
+      RUNNER_TOKEN_FILE: /run/secrets/runner-token-sb2
+      HEALTH_URL: http://127.0.0.1:8700/health
+      HEALTH_TOKEN_FILE: /run/secrets/runner-token-sb2
+    secrets: [runner-token-sb2]
+    healthcheck:
+      <<: *sandbox-healthcheck
+      test: ["CMD", "python3", "-m", "manager.healthcheck"]
+    volumes: [ws-research:/workspace]
+    networks: [net-sb2]
+
+  sb3-development:
+    <<: *sandbox
+    build:
+      context: .
+      dockerfile: images/sandbox/Containerfile
+      args: {VARIANT: development}
+    image: localhost/dsh-sandbox:development
+    hostname: sb3-development
+    mem_limit: ${SB3_MEM:?}
+    cpus: ${SB3_CPUS:?}
+    environment:
+      <<: *proxy-env
+      RUNNER_TOKEN_FILE: /run/secrets/runner-token-sb3
+      HEALTH_URL: http://127.0.0.1:8700/health
+      HEALTH_TOKEN_FILE: /run/secrets/runner-token-sb3
+    secrets: [runner-token-sb3]
+    healthcheck:
+      <<: *sandbox-healthcheck
+      test: ["CMD", "python3", "-m", "manager.healthcheck"]
+    volumes:
+      - ws-development:/workspace
+      - home-development:/home/sandbox
+    networks: [net-sb3]
+
+  sb4-claude:
+    <<: *sandbox
+    build:
+      context: .
+      dockerfile: images/sandbox/Containerfile
+      args: {VARIANT: claude}
+    image: localhost/dsh-sandbox:claude
+    hostname: sb4-claude
+    mem_limit: ${SB4_MEM:?}
+    cpus: ${SB4_CPUS:?}
+    environment:
+      <<: *proxy-env
+      RUNNER_TOKEN_FILE: /run/secrets/runner-token-sb4
+      HEALTH_URL: http://127.0.0.1:8700/health
+      HEALTH_TOKEN_FILE: /run/secrets/runner-token-sb4
+    secrets: [runner-token-sb4]
+    healthcheck:
+      <<: *sandbox-healthcheck
+      test: ["CMD", "python3", "-m", "manager.healthcheck"]
+    volumes: [ws-claude:/workspace]
+    networks: [net-sb4]
+
+  sb5-strata:
+    <<: *sandbox
+    build:
+      context: .
+      dockerfile: images/sandbox/Containerfile
+      args: {VARIANT: general}
+    image: localhost/dsh-sandbox:general
+    hostname: sb5-strata
+    mem_limit: ${SB5_MEM:?}
+    cpus: ${SB5_CPUS:?}
+    environment:
+      <<: *proxy-env
+      # Strata is reached through the host's Tailscale membership (scripts/tailnet-forward.sh): the host
+      # forwards a local port to the tailnet address, and this sandbox dials it directly, not via Squid.
+      STRATA_BASE_URL: ${STRATA_BASE_URL:-http://host.docker.internal:47832/v1}
+      STRATA_API_KEY: ${STRATA_API_KEY:-}
+      NO_PROXY: localhost,127.0.0.1,host.docker.internal
+      no_proxy: localhost,127.0.0.1,host.docker.internal
+      RUNNER_TOKEN_FILE: /run/secrets/runner-token-sb5
+      HEALTH_URL: http://127.0.0.1:8700/health
+      HEALTH_TOKEN_FILE: /run/secrets/runner-token-sb5
+    secrets: [runner-token-sb5]
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    healthcheck:
+      <<: *sandbox-healthcheck
+      test: ["CMD", "python3", "-m", "manager.healthcheck"]
+    volumes: [ws-strata:/workspace]
+    # net-egress is the bridged leg that reaches the host forwarder; net-sb5 keeps it in the sandbox policy.
+    networks: [net-sb5, net-egress]
+
+  sandbox-manager:
+    build:
+      context: .
+      dockerfile: images/manager/Containerfile
+    image: localhost/dsh-manager:latest
+    hostname: sandbox-manager
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: ${PIDS_LIMIT:?}
+    mem_limit: 1g
+    cpus: 1
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev,mode=1777
+    environment:
+      PORT: "8600"
+      MAX_READ_BYTES: "16777216"
+      MAX_TRANSFER_BYTES: ${MAX_TRANSFER_BYTES:-268435456}
+      DEFAULT_TIMEOUT_S: "600"
+      MAX_TIMEOUT_S: "3600"
+    secrets:
+      - client-token
+      - runner-token-sb1
+      - runner-token-sb2
+      - runner-token-sb3
+      - runner-token-sb4
+      - runner-token-sb5
+    volumes:
+      - manager-state:/state
+      - manager-logs:/logs
+      - ./manager/registry.json:/etc/manager/registry.json:ro
+    healthcheck:
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+      test: ["CMD", "python3", "-m", "manager.healthcheck"]
+    restart: unless-stopped
+    logging: *logging
+    networks: [net-control, net-sb1, net-sb2, net-sb3, net-sb4, net-sb5]
+
+  egress-proxy:
+    image: docker.io/ubuntu/squid:6.6-24.04_beta@sha256:6a097f68bae708cedbabd6188d68c7e2e7a38cedd05a176e1cc0ba29e3bbe029
+    hostname: egress-proxy
+    user: proxy
+    entrypoint: ["squid", "-N", "-f", "/etc/squid/squid.conf"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 256
+    mem_limit: 512m
+    tmpfs:
+      - /run/squid:size=16m,mode=1777
+      - /var/spool/squid:size=16m,mode=1777
+      - /tmp:size=64m,noexec,nosuid,nodev,mode=1777
+    volumes:
+      - ./proxy/squid.conf:/etc/squid/squid.conf:ro
+      - ./proxy/allow-sb3.txt:/etc/squid/allow-sb3.txt:ro
+      - ./proxy/allow-sb4.txt:/etc/squid/allow-sb4.txt:ro
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    restart: unless-stopped
+    logging: *logging
+    networks: [net-sb1, net-sb2, net-sb3, net-sb4, net-sb5, net-egress]
+
+  dsh:
+    build:
+      context: .
+      dockerfile: images/dsh/Containerfile
+    image: localhost/dsh:latest
+    hostname: dsh
+    user: "10002:10002"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: ${PIDS_LIMIT:?}
+    mem_limit: 2g
+    cpus: 2
+    tmpfs:
+      - /tmp:size=256m,nosuid,nodev,mode=1777
+      - /run/dsh:size=1m,mode=1777
+    environment:
+      DSH_PORT: "3080"
+      # The pinned release refuses wildcard binds; the container's static address on net-egress is the
+      # address the published port is forwarded to.
+      DSH_HOST_ADDRESS: 198.18.0.10
+      INFERENCE_HOST: ${INFERENCE_HOST:?}
+      LMSTUDIO_MODELS: ${LMSTUDIO_MODELS:-}
+      # Placeholder credential for the local route: LM Studio ignores authorization.
+      LMSTUDIO_API_KEY: lm-studio
+      DSH_TRUSTED_HOSTS: ${DSH_TRUSTED_HOSTS:-}
+      DSH_PUBLIC_URL: ${DSH_PUBLIC_URL:-}
+      # Strata model route: same host forwarder the SB5 sandbox uses, key from the env file.
+      STRATA_BASE_URL: ${STRATA_BASE_URL:-http://host.docker.internal:47832/v1}
+      STRATA_API_KEY: ${STRATA_API_KEY:-}
+    secrets: [client-token]
+    ports:
+      - "${DSH_BIND:-127.0.0.1}:${DSH_PORT:-3080}:3080"
+    volumes:
+      - dsh-home:/home/dsh/.dsh
+      # The rootfs is read-only; this is where the UI can create folders and projects.
+      # Must be writable by uid 10002 (the container user).
+      - ./projects:/home/dsh/projects
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    healthcheck:
+      test: ["CMD", "node", "/opt/dsh-healthcheck.mjs"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    logging: *logging
+    networks:
+      net-egress:
+        ipv4_address: 198.18.0.10
+      net-control: {}
+
+networks:
+  net-sb1: {internal: true, ipam: {config: [{subnet: 198.18.1.0/24}]}}
+  net-sb2: {internal: true, ipam: {config: [{subnet: 198.18.2.0/24}]}}
+  net-sb3: {internal: true, ipam: {config: [{subnet: 198.18.3.0/24}]}}
+  net-sb4: {internal: true, ipam: {config: [{subnet: 198.18.4.0/24}]}}
+  net-sb5: {internal: true, ipam: {config: [{subnet: 198.18.5.0/24}]}}
+  net-control: {internal: true}
+  net-egress: {ipam: {config: [{subnet: 198.18.0.0/24}]}}
+
+volumes:
+  ws-general:
+  ws-research:
+  ws-development:
+  ws-claude:
+  ws-strata:
+  home-development:
+  manager-state:
+  manager-logs:
+  dsh-home:
+
+secrets:
+  client-token:
+    file: ${SECRETS_DIR:-./secrets}/client-token
+  runner-token-sb1:
+    file: ${SECRETS_DIR:-./secrets}/runner-token-sb1
+  runner-token-sb2:
+    file: ${SECRETS_DIR:-./secrets}/runner-token-sb2
+  runner-token-sb3:
+    file: ${SECRETS_DIR:-./secrets}/runner-token-sb3
+  runner-token-sb4:
+    file: ${SECRETS_DIR:-./secrets}/runner-token-sb4
+  runner-token-sb5:
+    file: ${SECRETS_DIR:-./secrets}/runner-token-sb5

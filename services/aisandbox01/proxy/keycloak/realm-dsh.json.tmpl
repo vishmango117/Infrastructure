@@ -1,0 +1,59 @@
+{
+  "realm": "dsh",
+  "enabled": true,
+  "displayName": "DSH dev",
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": false,
+  "clients": [
+    {
+      "clientId": "dsh",
+      "name": "DSH web",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "__SSO_CLIENT_SECRET__",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        __REDIRECT_URIS__
+      ],
+      "webOrigins": [
+        __WEB_ORIGINS__
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "dsh-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "dsh",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "operator",
+      "enabled": true,
+      "email": "operator@example.test",
+      "emailVerified": true,
+      "firstName": "Dev",
+      "lastName": "Operator",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "__SSO_OPERATOR_PASSWORD__",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

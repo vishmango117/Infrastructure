@@ -1,0 +1,49 @@
+{
+  "sandboxes": [
+    {
+      "id": "SB1",
+      "name": "General",
+      "purpose": "Routine private work and trusted file operations",
+      "runner_url": "http://sb1-general:8700",
+      "command_policy": {
+        "mode": "any"
+      }
+    },
+    {
+      "id": "SB2",
+      "name": "Research",
+      "purpose": "Web research, document inspection and downloaded files",
+      "runner_url": "http://sb2-research:8700",
+      "command_policy": {
+        "mode": "any"
+      }
+    },
+    {
+      "id": "SB3",
+      "name": "Development",
+      "purpose": "Software development, builds, package installation and testing",
+      "runner_url": "http://sb3-development:8700",
+      "command_policy": {
+        "mode": "any"
+      }
+    },
+    {
+      "id": "SB4",
+      "name": "Claude",
+      "purpose": "Delegated Claude Agent SDK execution",
+      "runner_url": "http://sb4-claude:8700",
+      "command_policy": {
+        "mode": "any"
+      }
+    },
+    {
+      "id": "SB5",
+      "name": "Strata",
+      "purpose": "Work against the strata inference box reached through the host's Tailscale network",
+      "runner_url": "http://sb5-strata:8700",
+      "command_policy": {
+        "mode": "any"
+      }
+    }
+  ]
+}
