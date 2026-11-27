@@ -1,0 +1,41 @@
+---
+tags: [guide, services, traefik, adguard, media]
+---
+# Home services
+
+All of these run as Docker Compose projects. See [[Guide-Docker-and-Compose]].
+
+## Services by guest
+| Guest (Role) | Compose project | What runs |
+|---|---|---|
+| coreservices | `routing` | Traefik reverse proxy |
+| coreservices | `coreservices` | Jellyfin (media), Calibre-Web (books) |
+| coreservices | `photo` | Immich (photos) with Postgres, Valkey, machine learning |
+| coreservices | `monitoring` | Grafana, cAdvisor |
+| dns (two guests) | `routing_dns` | AdGuard Home resolver and Traefik |
+| gameservices | `games` | Minecraft server, Satisfactory server |
+| gameservices | `routing_cloudflare` | Traefik with Cloudflare DNS |
+| remote-access | `rustdesk` | RustDesk server (remote desktop relay) |
+| finance | none | The application deploys from its own repository |
+| cs-test | same as coreservices | Throwaway copy |
+
+Plex was retired. `Containarr/` holds a separate arr stack with its own Traefik. `CoreServices/` holds the older hand-built compose files.
+
+## What each piece does
+- **Traefik** receives web traffic on ports 80 and 443 and routes it to the right container by host name.
+- **AdGuard Home** answers DNS for the LAN and blocks ad domains. DNS uses port 53. Its admin page is behind Traefik.
+- **DNS records** are set in `dns_custom_records` in the `dns` private vars; see [[adguard-dns]].
+- **Cloudflare** is used for DNS challenges. The API token is in `private.yml` under `compose_services_env`.
+- **Jellyfin** plays media from the NAS mounts.
+- **Immich** stores and shows photos.
+- **RustDesk** relays remote desktop sessions. Its key pair is created on first start. Re-issue it to clients after a rebuild.
+
+## Ports opened by Ansible
+The `baseline_ufw_rules` list in each group's `group_vars` file. Example: `coreservices` opens 80, 443, 2283 (Immich), 8096 and 8920 (Jellyfin), 8090 (books).
+
+## Gotchas
+- Restore data after a rebuild: Ansible does not restore data. See [[recovery-runbook]].
+- Rotate any token that was ever stored in plain text in a compose file.
+- A public hostname needs DNS and a Cloudflare setting that this repository does not create.
+
+See [[service-catalog]] and [[ansible]].

@@ -1,6 +1,6 @@
 # Infrastructure
 
-Everything needed to provision, configure and run self-hosted services across a three-node Proxmox homelab and AWS. Draft glossary: terms below are provisional and open to amendment.
+Everything needed to provision, configure and run self-hosted services across a two-node Proxmox homelab and AWS. Draft glossary: terms below are provisional and open to amendment.
 
 ## Language
 
@@ -11,7 +11,7 @@ A top-level area of the repository: AWS, Homelab, Docs, or Labs.
 _Avoid_: section, area, zone
 
 **Homelab**:
-The three-node Proxmox cluster and every VM it hosts. Public text may name the node `pve` (Proxmox's default name); the other node names live in the private Masterlist.
+The two-node Proxmox cluster and every VM it hosts. Both nodes must be online for the cluster to have quorum (see `docs/operations-runbook.md`). Public text may name the node `pve` (Proxmox's default name); the other node names live in the private Masterlist.
 _Avoid_: home server, Cluster A, Cluster B
 
 **AWS**:
