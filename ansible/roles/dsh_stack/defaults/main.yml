@@ -1,0 +1,24 @@
+---
+# DSH multi-sandbox stack as an Installation of the ai-sandbox Role.
+dsh_root: /opt/dsh
+dsh_app_dir: "{{ dsh_root }}/app"
+dsh_credentials_dir: "{{ dsh_root }}/credentials"
+dsh_backups_dir: "{{ dsh_root }}/backups"
+# The controller runs Ansible from its checkout; this role copies the service tree from there.
+dsh_repo_root: "{{ playbook_dir | dirname | dirname }}"
+dsh_source_dir: "{{ dsh_repo_root }}/services/aisandbox01"
+dsh_ssh_key: "{{ ansible_ssh_private_key_file | expanduser }}"
+dsh_sso_host: "{{ ansible_host }}"
+dsh_sso_bind: "{{ ansible_host }}"
+dsh_sso_hosts: "{{ ansible_host }}"
+# The stack refuses to start without an inference host; must be a reachable LM Studio endpoint.
+dsh_inference_host: ""
+dsh_lmstudio_models: ""
+dsh_strata_base_url: ""
+dsh_strata_api_key: ""
+dsh_compose_files:
+  - compose.yaml
+  - compose.sso-dev.yaml
+
+# LAN CIDR allowed to reach the published SSO ports. The group sets the real value.
+dsh_lan_cidr: "198.51.100.0/24"

@@ -1,0 +1,12 @@
+---
+# Secret: set in the gitignored group_vars/all/private.yml. Used only on the first join.
+tailscale_auth_key: ""
+# false installs the package only; the owner joins by hand with `tailscale up`.
+tailscale_join: true
+tailscale_hostname: "{{ inventory_hostname | replace('_', '-') }}"
+# The guest's own DNS stays as cloud-init set it; MagicDNS names still work from other devices.
+tailscale_accept_dns: false
+# Local URL that `tailscale serve` publishes over tailnet HTTPS, for example http://<lan-ip>:5173.
+# Empty means publish nothing. Funnel (a public path) is never used.
+tailscale_serve_target: ""
+tailscale_serve_https_port: 443

@@ -1,0 +1,124 @@
+---
+- name: Stop and, only when confirmed, delete the Rakazo data
+  when: rakazo_state == 'absent'
+  block:
+    - name: Refuse to delete the volumes without confirmation
+      ansible.builtin.assert:
+        that: rakazo_confirm_data_reset | bool
+        fail_msg: "This deletes the Postgres volume, the bot homes and the audit log. Set rakazo_confirm_data_reset=true only after you archived them."
+        quiet: true
+
+    - name: Remove the Rakazo project and its volumes
+      community.docker.docker_compose_v2:
+        project_src: "{{ rakazo_project_dir }}"
+        files:
+          - compose.yml
+        state: absent
+        remove_volumes: true
+
+- name: Deploy Rakazo
+  when: rakazo_state == 'present'
+  block:
+    - name: Require the LAN address and the tailnet name
+      ansible.builtin.assert:
+        that:
+          - rakazo_lan_address | length > 0
+          - rakazo_tailnet_name | length > 0
+          - "'replace-me' not in rakazo_lan_address"
+          - "'replace-me' not in rakazo_tailnet_name"
+        fail_msg: "Set rakazo_lan_address and rakazo_tailnet_name in inventory/host_vars/ai_sandbox_03.yml."
+        quiet: true
+
+    - name: Find secrets that are empty or still a placeholder
+      ansible.builtin.set_fact:
+        rakazo_secret_problems: "{{ rakazo_secrets | dict2items | selectattr('value', 'in', ['', 'replace-me']) | map(attribute='key') | list }}"
+
+    - name: Require every startup secret
+      ansible.builtin.assert:
+        that: rakazo_secret_problems | length == 0
+        fail_msg: "Set these in the gitignored group_vars/all/private.yml: {{ rakazo_secret_problems | join(', ') }}"
+        quiet: true
+
+    - name: Require the files to match the pinned upstream ref
+      ansible.builtin.assert:
+        that: (lookup('ansible.builtin.file', 'UPSTREAM_REF') | trim) == rakazo_upstream_ref
+        fail_msg: "files/UPSTREAM_REF and rakazo_upstream_ref differ. Update both together (files/README.md)."
+        quiet: true
+
+    - name: Read the Docker Engine version
+      ansible.builtin.command: docker version --format '{% raw %}{{.Server.Version}}{% endraw %}'
+      register: rakazo_docker_version
+      changed_when: false
+      check_mode: false
+      failed_when: false
+
+    - name: Require Docker Engine 26 or newer
+      ansible.builtin.assert:
+        that: rakazo_docker_version.rc == 0 and (rakazo_docker_version.stdout.split('.')[0] | int) >= rakazo_min_docker_major
+        fail_msg: "Rakazo needs Docker Engine {{ rakazo_min_docker_major }} or newer (bot-home volume subpaths). Found: {{ rakazo_docker_version.stdout | default('no engine') }}. Set docker_package_source to docker and run the docker role."
+        quiet: true
+      when: not ansible_check_mode
+
+    - name: Create the project directory
+      ansible.builtin.file:
+        path: "{{ rakazo_project_dir }}"
+        state: directory
+        owner: "{{ rakazo_admin_user }}"
+        group: "{{ rakazo_admin_user }}"
+        mode: "0755"
+
+    - name: Render the project environment file
+      ansible.builtin.template:
+        src: env.j2
+        dest: "{{ rakazo_project_dir }}/.env"
+        owner: "{{ rakazo_admin_user }}"
+        group: "{{ rakazo_admin_user }}"
+        mode: "0600"
+      no_log: true
+
+    - name: Copy the upstream Compose file
+      ansible.builtin.copy:
+        src: docker-compose.images.yml
+        dest: "{{ rakazo_project_dir }}/compose.yml"
+        owner: "{{ rakazo_admin_user }}"
+        group: "{{ rakazo_admin_user }}"
+        mode: "0644"
+
+    - name: Copy the upstream egress script
+      ansible.builtin.copy:
+        src: restrict-computer-egress.sh
+        dest: "{{ rakazo_project_dir }}/restrict-computer-egress.sh"
+        owner: root
+        group: root
+        mode: "0755"
+
+    # The unit persists the rules across reboots. Presence is checked, never assumed:
+    # a flushed DOCKER-USER chain would make the supervisor start bots with open egress.
+    - name: Check the egress ruleset
+      ansible.builtin.shell: |
+        systemctl is-enabled rakazo-computer-egress.service >/dev/null 2>&1 &&
+        iptables -S DOCKER-USER 2>/dev/null | grep -q 'rakazo-c'
+      args:
+        executable: /bin/bash
+      register: rakazo_egress_present
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Install the egress ruleset
+      ansible.builtin.command: "{{ rakazo_project_dir }}/restrict-computer-egress.sh"
+      when: not (rakazo_open_egress | bool) and rakazo_egress_present.rc != 0 and not ansible_check_mode
+      changed_when: true
+
+    - name: Remove the egress ruleset for open egress
+      ansible.builtin.command: "{{ rakazo_project_dir }}/restrict-computer-egress.sh --remove"
+      when: (rakazo_open_egress | bool) and rakazo_egress_present.rc == 0 and not ansible_check_mode
+      changed_when: true
+
+    - name: Start the Rakazo project
+      community.docker.docker_compose_v2:
+        project_src: "{{ rakazo_project_dir }}"
+        files:
+          - compose.yml
+        state: present
+        pull: missing

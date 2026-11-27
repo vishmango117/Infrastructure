@@ -1,0 +1,14 @@
+model:
+  provider: "{{ hermes_provider }}"
+  default: "{{ hermes_model }}"
+  base_url: "{{ hermes_model_base_url }}"
+  api_key: ${HERMES_MODEL_API_KEY}
+
+terminal:
+  backend: local
+
+agent:
+  reasoning_effort: "{{ hermes_reasoning_effort }}"
+
+dashboard:
+  public_url: "http://{{ ansible_host }}:{{ hermes_dashboard_port }}"

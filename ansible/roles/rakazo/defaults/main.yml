@@ -1,0 +1,22 @@
+---
+# Non-secret defaults. Secrets come from group_vars/all/private.yml; see vars/main.yml.
+rakazo_admin_user: administrator
+rakazo_project_dir: /srv/services/rakazo
+# Upstream ref of files/ and the image tag move together (see files/README.md).
+rakazo_upstream_ref: v0.16.0
+rakazo_image_tag: v0.16.0
+rakazo_min_docker_major: 26
+rakazo_web_port: 5173
+# Required, set per host in host_vars: the LAN address to publish on and the tailnet HTTPS name.
+rakazo_lan_address: ""
+rakazo_tailnet_name: ""
+# Sign-up is allowlist-only while the guest is a test system. Set false after the owner registers.
+rakazo_signups_enabled: true
+# Bot computers reach the public internet but not the host, the LAN or metadata addresses.
+# true removes the host ruleset and lets bots reach the LAN. Deliberate; see docs/rakazo.md.
+rakazo_open_egress: false
+# Public resolvers for bot computers: the guest's own resolver is private and restricted egress blocks it.
+rakazo_computer_dns: "1.1.1.1,1.0.0.1"
+# present: run the stack. absent: stop it; deleting the volumes needs rakazo_confirm_data_reset.
+rakazo_state: present
+rakazo_confirm_data_reset: false

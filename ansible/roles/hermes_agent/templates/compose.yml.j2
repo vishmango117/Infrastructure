@@ -1,0 +1,25 @@
+services:
+  hermes:
+    image: nousresearch/hermes-agent:{{ hermes_image_tag }}
+    container_name: hermes
+    restart: unless-stopped
+    volumes:
+      - "{{ hermes_data_dir }}:/opt/data"
+    ports:
+      - "{{ hermes_dashboard_port }}:{{ hermes_dashboard_port }}"
+{% if hermes_api_server_enabled %}
+      - "{{ hermes_api_server_port }}:{{ hermes_api_server_port }}"
+{% endif %}
+    environment:
+      HERMES_UID: "{{ hermes_admin_uid.stdout.strip() }}"
+      HERMES_GID: "{{ hermes_admin_gid.stdout.strip() }}"
+      HERMES_DASHBOARD: "1"
+      HERMES_DASHBOARD_HOST: "{{ hermes_dashboard_host }}"
+      HERMES_DASHBOARD_PORT: "{{ hermes_dashboard_port }}"
+{% if hermes_api_server_enabled %}
+      API_SERVER_ENABLED: "true"
+      API_SERVER_HOST: "{{ hermes_api_server_host }}"
+{% endif %}
+    command:
+      - gateway
+      - run

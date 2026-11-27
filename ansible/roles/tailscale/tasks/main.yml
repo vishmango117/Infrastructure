@@ -1,0 +1,91 @@
+---
+- name: Add the Tailscale apt repository
+  ansible.builtin.deb822_repository:
+    name: tailscale
+    types: deb
+    uris: https://pkgs.tailscale.com/stable/ubuntu
+    suites: "{{ ansible_facts['distribution_release'] }}"
+    components: main
+    signed_by: "https://pkgs.tailscale.com/stable/ubuntu/{{ ansible_facts['distribution_release'] }}.noarmor.gpg"
+    state: present
+    enabled: true
+
+- name: Install Tailscale
+  ansible.builtin.apt:
+    name: tailscale
+    state: present
+    update_cache: true
+  # In check mode on a blank guest the repository has not been added yet.
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Tailscale daemon is enabled and running
+  ansible.builtin.service:
+    name: tailscaled
+    state: started
+    enabled: true
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Read the tailnet state
+  ansible.builtin.command: tailscale status --json
+  register: tailscale_status
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Work out whether the guest is on the tailnet
+  ansible.builtin.set_fact:
+    tailscale_joined: "{{ (tailscale_status.stdout | default('{}', true) | from_json).BackendState | default('') == 'Running' }}"
+
+- name: Require the auth key only when the guest must join
+  ansible.builtin.assert:
+    that: tailscale_joined or (tailscale_auth_key | length > 0 and tailscale_auth_key != 'replace-me')
+    fail_msg: "Set tailscale_auth_key in the gitignored group_vars/all/private.yml. The guest is not on the tailnet yet."
+    quiet: true
+  when: tailscale_join | bool and not ansible_check_mode
+
+- name: Join the tailnet
+  ansible.builtin.command:
+    argv:
+      - tailscale
+      - up
+      - "--auth-key={{ tailscale_auth_key }}"
+      - "--hostname={{ tailscale_hostname }}"
+      - "--accept-dns={{ tailscale_accept_dns | string | lower }}"
+  when: tailscale_join | bool and not tailscale_joined and not ansible_check_mode
+  changed_when: true
+  no_log: true
+
+- name: Read the serve configuration
+  ansible.builtin.command: tailscale serve status --json
+  register: tailscale_serve_status
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: tailscale_serve_target | length > 0
+
+- name: Funnel must stay off
+  ansible.builtin.assert:
+    that: (tailscale_serve_status.stdout | default('{}', true) | from_json).AllowFunnel | default({}) | dict2items | selectattr('value') | list | length == 0
+    fail_msg: "Tailscale Funnel is a public path. Turn it off with: tailscale funnel reset"
+    quiet: true
+  when: tailscale_serve_target | length > 0 and not ansible_check_mode
+
+- name: Publish the service over tailnet HTTPS
+  ansible.builtin.command:
+    argv:
+      - tailscale
+      - serve
+      - --bg
+      - "--https={{ tailscale_serve_https_port }}"
+      - "{{ tailscale_serve_target }}"
+  register: tailscale_serve_set
+  when: tailscale_serve_target | length > 0 and not ansible_check_mode and tailscale_serve_target not in tailscale_serve_status.stdout
+  changed_when: tailscale_serve_set.rc == 0
+  failed_when: false
+
+- name: Explain a failed publish
+  ansible.builtin.fail:
+    msg: >-
+      tailscale serve failed. Enable MagicDNS and HTTPS certificates for the tailnet in the
+      Tailscale admin console (DNS page), then run the role again. Output: {{ tailscale_serve_set.stderr | default('') }}
+  when: tailscale_serve_set is not skipped and tailscale_serve_set.rc != 0

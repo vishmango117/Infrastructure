@@ -1,0 +1,13 @@
+---
+# Non-secret defaults; secrets come from group_vars/all/private.yml.
+hermes_admin_user: administrator
+hermes_project_dir: /srv/services/hermes
+hermes_data_dir: /srv/services/hermes/data
+hermes_dashboard_port: 9119
+hermes_dashboard_host: "0.0.0.0"
+hermes_dashboard_username: operator
+# The strata gateway rejects `medium` (it accepts low/high/max), so the effort is declared.
+hermes_reasoning_effort: high
+hermes_api_server_enabled: false
+hermes_api_server_host: "0.0.0.0"
+hermes_api_server_port: 8642

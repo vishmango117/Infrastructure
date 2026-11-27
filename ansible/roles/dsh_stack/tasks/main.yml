@@ -1,0 +1,184 @@
+---
+- name: Require an inference host
+  ansible.builtin.assert:
+    that: dsh_inference_host | length > 0
+    fail_msg: "Set dsh_inference_host (an LM Studio reachable from the guest) in the private variables."
+    quiet: true
+
+- name: Install Podman, the Compose v2 provider and rsync
+  ansible.builtin.apt:
+    name:
+      - podman
+      - docker-compose-v2
+      - rsync
+      - python3-venv
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Verify the Compose provider supports !reset/!override (>= 2.24)
+  ansible.builtin.shell: docker-compose version --short 2>/dev/null || docker compose version --short
+  register: dsh_compose_version
+  changed_when: false
+  failed_when: >
+    (dsh_compose_version.stdout | regex_search('^([0-9]+)\.([0-9]+)') is none) or
+    ((dsh_compose_version.stdout.split('.')[0] | int) < 2) or
+    ((dsh_compose_version.stdout.split('.')[0] | int) == 2 and (dsh_compose_version.stdout.split('.')[1] | int) < 24)
+
+- name: Create the deployment layout
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: administrator
+    group: administrator
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ dsh_root }}", mode: "0755" }
+    - { path: "{{ dsh_app_dir }}", mode: "0755" }
+    - { path: "{{ dsh_credentials_dir }}", mode: "0700" }
+    - { path: "{{ dsh_backups_dir }}", mode: "0700" }
+
+- name: Install the service tree from the controller checkout
+  ansible.builtin.command:
+    argv:
+      - rsync
+      - -a
+      - --checksum
+      - --delete
+      - --itemize-changes
+      - --exclude=.git/
+      - --exclude=.venv/
+      - --exclude=node_modules/
+      - --exclude=__pycache__/
+      - --exclude=.pytest_cache/
+      - --exclude=secrets/
+      - --exclude=env/*.env
+      - --exclude=projects/
+      - -e
+      - "ssh -o BatchMode=yes -i {{ dsh_ssh_key }}"
+      - "{{ dsh_source_dir }}/"
+      - "administrator@{{ ansible_host }}:{{ dsh_app_dir }}/"
+  delegate_to: localhost
+  become: false
+  register: dsh_sync
+  changed_when: dsh_sync.stdout | length > 0
+  notify: Restart dsh-compose
+
+- name: The UI's writable projects directory must belong to the container user
+  ansible.builtin.file:
+    path: "{{ dsh_app_dir }}/projects"
+    state: directory
+    owner: 10002
+    group: 10002
+    mode: "0775"
+
+- name: Generate the stack tokens (idempotent)
+  ansible.builtin.command:
+    cmd: ./scripts/gen-secrets.sh
+    chdir: "{{ dsh_app_dir }}"
+  environment:
+    SECRETS_DIR: "{{ dsh_credentials_dir }}"
+  register: dsh_gen_secrets
+  changed_when: "'created' in dsh_gen_secrets.stdout"
+
+# The four values are generated independently so a partial run resumes cleanly.
+- name: Generate missing SSO secrets
+  ansible.builtin.shell: |
+    set -eu
+    f="{{ dsh_credentials_dir }}/{{ item.name }}"
+    [ -s "$f" ] && exit 0
+    case "{{ item.kind }}" in
+      hex16) openssl rand -hex 16 > "$f" ;;
+      *)     openssl rand -hex 24 > "$f" ;;
+    esac
+    chmod 600 "$f"
+  loop:
+    - { name: sso-admin-password, kind: hex }
+    - { name: sso-operator-password, kind: hex }
+    - { name: sso-client-secret, kind: hex }
+    - { name: sso-cookie-secret, kind: hex16 }
+  changed_when: false
+
+- name: Read the generated SSO secrets
+  ansible.builtin.slurp:
+    src: "{{ dsh_credentials_dir }}/{{ item }}"
+  loop:
+    - sso-admin-password
+    - sso-operator-password
+    - sso-client-secret
+    - sso-cookie-secret
+  register: dsh_sso_files
+
+- name: Collect the SSO secret values
+  ansible.builtin.set_fact:
+    dsh_sso_values: "{{ dict(dsh_sso_files.results | map(attribute='item') | zip(dsh_sso_files.results | map(attribute='content') | map('b64decode') | map('trim'))) }}"
+
+- name: Render the deployment environment file
+  ansible.builtin.template:
+    src: ubuntu-podman.env.j2
+    dest: "{{ dsh_app_dir }}/env/ubuntu-podman.env"
+    owner: administrator
+    group: administrator
+    mode: "0600"
+  notify: Restart dsh-compose
+
+- name: Install the systemd unit that owns the Compose project
+  ansible.builtin.template:
+    src: dsh-compose.service.j2
+    dest: /etc/systemd/system/dsh-compose.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: dsh_unit
+
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: dsh_unit.changed
+
+- name: Allow LAN clients to reach the published SSO ports through the host
+  community.general.ufw:
+    rule: allow
+    route: true
+    proto: tcp
+    from_ip: "{{ dsh_lan_cidr }}"
+    port: "{{ item }}"
+  loop: ["4180", "8080"]
+
+- name: Allow the Podman bridged network to reach the internet through the host
+  community.general.ufw:
+    rule: allow
+    route: true
+    from_ip: 198.18.0.0/15
+
+- name: Enable the Podman API socket (the Docker Compose provider transport)
+  ansible.builtin.systemd:
+    name: podman.socket
+    enabled: true
+    state: started
+
+- name: Build the images
+  ansible.builtin.command:
+    cmd: podman compose --env-file env/ubuntu-podman.env -f compose.yaml -f compose.sso-dev.yaml build
+    chdir: "{{ dsh_app_dir }}"
+  register: dsh_build
+  changed_when: true
+
+- name: Enable and start the stack
+  ansible.builtin.systemd:
+    name: dsh-compose
+    enabled: true
+    state: started
+
+- name: Show the Compose project state
+  ansible.builtin.command:
+    cmd: "podman compose --env-file env/ubuntu-podman.env -f compose.yaml -f compose.sso-dev.yaml ps"
+    chdir: "{{ dsh_app_dir }}"
+  register: dsh_ps
+  changed_when: false
+
+- name: Require every service to be running
+  ansible.builtin.assert:
+    that: "'running' in dsh_ps.stdout or 'Up' in dsh_ps.stdout"
+    fail_msg: "The Compose project is not running:\n{{ dsh_ps.stdout }}"
+    quiet: true

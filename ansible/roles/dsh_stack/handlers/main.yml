@@ -1,0 +1,5 @@
+---
+- name: Restart dsh-compose
+  ansible.builtin.systemd:
+    name: dsh-compose
+    state: restarted

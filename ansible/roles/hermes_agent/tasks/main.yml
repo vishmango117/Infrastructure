@@ -1,0 +1,99 @@
+---
+- name: Require model variables
+  ansible.builtin.assert:
+    that:
+      - hermes_provider | length > 0
+      - hermes_model | length > 0
+      - hermes_model != "replace-me"
+      - hermes_model_base_url | length > 0
+    fail_msg: "Set hermes_provider, hermes_model and hermes_model_base_url in inventory/host_vars/ai_sandbox_02.yml."
+    quiet: true
+
+- name: Require model API key
+  ansible.builtin.assert:
+    that:
+      - hermes_model_api_key | length > 0
+      - hermes_model_api_key != "replace-me"
+    fail_msg: "Set hermes_model_api_key in the gitignored group_vars/all/private.yml."
+    quiet: true
+  no_log: true
+
+- name: Require dashboard credentials
+  ansible.builtin.assert:
+    that:
+      - hermes_dashboard_password | length > 0
+      - hermes_dashboard_password != "replace-me"
+      - hermes_dashboard_secret | length > 0
+      - hermes_dashboard_secret != "replace-me"
+    fail_msg: "Set hermes_dashboard_password and hermes_dashboard_secret in the gitignored group_vars/all/private.yml."
+    quiet: true
+  no_log: true
+
+- name: Require API-server key only when enabled
+  ansible.builtin.assert:
+    that: not hermes_api_server_enabled or (hermes_api_server_key | length >= 8 and hermes_api_server_key != "replace-me")
+    fail_msg: "When hermes_api_server_enabled is true, set an API_SERVER_KEY of at least 8 characters in private.yml."
+    quiet: true
+  no_log: true
+
+- name: Create services project directory
+  ansible.builtin.file:
+    path: "{{ hermes_project_dir }}"
+    state: directory
+    owner: "{{ hermes_admin_user }}"
+    group: "{{ hermes_admin_user }}"
+    mode: "0755"
+
+- name: Create Hermes data directory
+  ansible.builtin.file:
+    path: "{{ hermes_data_dir }}"
+    state: directory
+    owner: "{{ hermes_admin_user }}"
+    group: "{{ hermes_admin_user }}"
+    mode: "0700"
+
+- name: Read admin uid
+  ansible.builtin.command: id -u "{{ hermes_admin_user }}"
+  register: hermes_admin_uid
+  changed_when: false
+
+- name: Read admin gid
+  ansible.builtin.command: id -g "{{ hermes_admin_user }}"
+  register: hermes_admin_gid
+  changed_when: false
+
+# Seeded once: the container appends _config_version (and API_SERVER_KEY to .env) at
+# start, so re-rendering would fight it and never be idempotent. Delete the file to re-seed.
+- name: Render Hermes config
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: "{{ hermes_data_dir }}/config.yaml"
+    owner: "{{ hermes_admin_user }}"
+    group: "{{ hermes_admin_user }}"
+    mode: "0644"
+    force: false
+
+- name: Render Hermes secrets
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ hermes_data_dir }}/.env"
+    owner: "{{ hermes_admin_user }}"
+    group: "{{ hermes_admin_user }}"
+    mode: "0600"
+    force: false
+  no_log: true
+
+- name: Render Hermes compose file
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: "{{ hermes_project_dir }}/compose.yml"
+    owner: "{{ hermes_admin_user }}"
+    group: "{{ hermes_admin_user }}"
+    mode: "0644"
+
+- name: Start Hermes compose project
+  community.docker.docker_compose_v2:
+    project_src: "{{ hermes_project_dir }}"
+    files:
+      - compose.yml
+    state: present

@@ -1,0 +1,16 @@
+[Unit]
+Description=DSH multi-sandbox stack (Podman Compose)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory={{ dsh_app_dir }}
+Environment=HOME=/root
+ExecStart=/usr/bin/podman compose --env-file env/ubuntu-podman.env -f {{ dsh_compose_files | join(' -f ') }} up -d --remove-orphans
+ExecStop=/usr/bin/podman compose --env-file env/ubuntu-podman.env -f {{ dsh_compose_files | join(' -f ') }} stop
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target

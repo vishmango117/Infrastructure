@@ -1,0 +1,9 @@
+---
+# Each startup secret by its variable name. Empty or `replace-me` stops the role (tasks/main.yml).
+rakazo_secrets:
+  rakazo_postgres_password: "{{ rakazo_postgres_password | default('') }}"
+  rakazo_postgres_app_password: "{{ rakazo_postgres_app_password | default('') }}"
+  rakazo_better_auth_secret: "{{ rakazo_better_auth_secret | default('') }}"
+  rakazo_encryption_key: "{{ rakazo_encryption_key | default('') }}"
+  rakazo_screen_proxy_secret: "{{ rakazo_screen_proxy_secret | default('') }}"
+  rakazo_sandbox_supervisor_token: "{{ rakazo_sandbox_supervisor_token | default('') }}"
