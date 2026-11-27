@@ -1,0 +1,13 @@
+---
+# Copy to private.yml (gitignored) and fill in real values.
+adguard_admin_user: replace-me
+adguard_admin_password: replace-me
+adguard_admin_password_hash: replace-me
+adguard_image_tag: vX.Y.Z
+adguard_domain: example.invalid
+adguard_upstream_dns:
+  - example.invalid
+dns_custom_records:
+  - host: example-host
+    lan_ip: 192.0.2.10
+    ts_ip: 100.0.0.10

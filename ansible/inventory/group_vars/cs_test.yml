@@ -1,0 +1,24 @@
+---
+# Throwaway CoreServices copy (a CS-Test guest on the second node). Plex is retired estate-wide.
+compose_services_projects:
+  - routing
+  - coreservices
+  - photo
+  - monitoring
+media_mounts_shares:
+  - name: Movies
+    server_path: Movies
+  - name: TV
+    server_path: TV
+  - name: Photos
+    server_path: Photos
+baseline_ufw_rules:
+  - {port: "80", comment: traefik http}
+  - {port: "443", comment: traefik https}
+  - {port: "2283", comment: immich}
+  - {port: "8096", comment: jellyfin}
+  - {port: "8920", comment: jellyfin tls}
+  - {port: "8090", comment: books}
+compose_services_data_dirs:
+  - coreservices/jellyfin/config
+  - coreservices/jellyfin/cache

@@ -1,0 +1,16 @@
+---
+# The firewall is reached over HTTPS from the control machine (the collection's modules run on this
+# machine and call its API), so there is no SSH user, key or host key for this group.
+ansible_connection: ansible.builtin.local
+
+# Everything below is public. The address, the API key and the interpreter live in connection.yml
+# (gitignored), keyed by group name; see connection.example.yml.
+opnsense_api_port: 443
+opnsense_ssl_verify: false # fresh install ships a self-signed certificate
+opnsense_in_path: false # set true only after the owner picks a network design
+opnsense_dns_enabled: false
+
+# Fill in after assigning interfaces in the installer. The LAN network must not be the router's subnet.
+opnsense_wan_interface: ""
+opnsense_lan_interface: ""
+opnsense_lan_network: ""

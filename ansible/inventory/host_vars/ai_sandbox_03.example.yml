@@ -1,0 +1,26 @@
+---
+# Copy to ai_sandbox_03.yml (gitignored) and fill in. Secrets are in group_vars/all/private.yml.
+# Host vars beat the group's DSH settings, so this list replaces the group's firewall rules.
+
+# The guest's LAN address: Rakazo publishes its web port here, never on 0.0.0.0.
+rakazo_lan_address: "198.51.100.203"
+# The tailnet HTTPS name (MagicDNS name + tailnet domain). It is Rakazo's canonical origin.
+rakazo_tailnet_name: "ai-sandbox-03.example-tailnet.ts.net"
+# The upstream ref of roles/rakazo/files and the image tag move together.
+rakazo_upstream_ref: v0.16.0
+rakazo_image_tag: v0.16.0
+# Set false after the owner account exists, then run the role again.
+rakazo_signups_enabled: true
+
+tailscale_hostname: ai-sandbox-03
+# tailscale serve publishes this over tailnet HTTPS. The port matches rakazo_web_port.
+tailscale_serve_target: "http://{{ rakazo_lan_address }}:5173"
+
+# SSH is scoped by the group's baseline_ssh_from. Over the tailnet it relies on Tailscale's own
+# firewall rules (checked in docs/rakazo.md, Verify).
+baseline_ufw_rules:
+  - port: "5173"
+    proto: tcp
+    rule: allow
+    from_ip: "198.51.100.0/24"
+    comment: "Rakazo web (LAN only)"

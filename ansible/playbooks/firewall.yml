@@ -1,0 +1,15 @@
+---
+# Configure the OPNsense firewall through its API. No SSH to the guest, no facts gathered from it:
+# the group sets ansible_connection: none and the address is only used as the HTTPS target.
+- name: Configure the firewall over its API
+  hosts: opnsense
+  gather_facts: false
+  module_defaults:
+    group/oxlorg.opnsense.all:
+      firewall: "{{ opnsense_host }}"
+      api_port: "{{ opnsense_api_port }}"
+      api_key: "{{ opnsense_api_key | default('') }}"
+      api_secret: "{{ opnsense_api_secret | default('') }}"
+      ssl_verify: "{{ opnsense_ssl_verify }}"
+  roles:
+    - opnsense

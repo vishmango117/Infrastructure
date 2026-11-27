@@ -1,0 +1,7 @@
+---
+- name: Apply the Baseline to Standard VMs
+  hosts: standard_vms
+  become: true
+  gather_facts: true
+  roles:
+    - baseline

@@ -1,8 +1,22 @@
-# Copy this file to hosts.yml and replace all example values.
+# Shape of the generated, private inventory/hosts.yml (made by generate.py). One group per
+# Role, all under standard_vms; k3s_main also has k3s_server and k3s_agent subgroups.
 all:
   children:
-    linux_servers:
+    standard_vms:
+      children:
+        dns: null
+        k3s_main: null
+    dns:
       hosts:
-        example-host:
-          ansible_host: 192.0.2.20
+        dns_host:
+          ansible_host: 192.0.2.53
           ansible_user: replace_me
+          vm_category: core
+    k3s_main:
+      hosts:
+        k3s_node:
+          ansible_host: 192.0.2.10
+          ansible_user: replace_me
+    k3s_server:
+      hosts:
+        k3s_node: null

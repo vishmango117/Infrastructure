@@ -1,0 +1,10 @@
+---
+compose_services_projects:
+  - routing_dns
+compose_services_data_dirs:
+  - routing_dns/adguard
+baseline_ufw_rules:
+  - {port: "53", proto: tcp, comment: dns}
+  - {port: "53", proto: udp, comment: dns}
+  - {port: "80", comment: resolver admin page}
+  - {port: "443", comment: traefik https}

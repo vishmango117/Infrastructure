@@ -1,0 +1,11 @@
+---
+compose_services_projects:
+  - games
+  - routing_cloudflare
+baseline_ufw_rules:
+  - {port: "80", comment: traefik http}
+  - {port: "443", comment: traefik https}
+  - {port: "25564", comment: minecraft}
+  - {port: "7777", proto: udp, comment: satisfactory}
+  - {port: "15000", proto: udp, comment: satisfactory}
+  - {port: "15777", proto: udp, comment: satisfactory}

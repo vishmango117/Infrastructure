@@ -1,0 +1,4 @@
+---
+# The finance site is deployed from its own repository. This host only gets Baseline and Docker;
+# the application's compose project and ports are added when it is deployed.
+compose_services_projects: []

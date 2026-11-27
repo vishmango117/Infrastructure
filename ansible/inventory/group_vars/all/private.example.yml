@@ -1,0 +1,61 @@
+# Copy to private.yml (gitignored) and fill in. Public keys are not secret, but they
+# identify you, so they stay out of the repository.
+baseline_admin_authorized_keys:
+  - ssh-ed25519 AAAA... replace-me
+
+# Cluster join token for k3s. Generate with: openssl rand -hex 32
+k3s_token: "replace-me"
+
+# Pod and service networks of the cluster (k3s defaults are the two ranges in its docs).
+k3s_cluster_cidrs:
+  - 192.0.2.0/24
+  - 198.51.100.0/24
+
+# Used by the compose templates: the internal domain, this host's label under it (defaults to
+# the inventory name), and the timezone.
+compose_services_domain: example.invalid
+compose_services_timezone: Etc/UTC
+
+# Per-project environment values written to each project's .env (mode 0600).
+compose_services_env:
+  photo:
+    IMMICH_VERSION: release
+    UPLOAD_LOCATION: /srv/services/photo/library
+    DB_DATA_LOCATION: /srv/services/photo/postgres
+    DB_PASSWORD: replace-me
+    DB_USERNAME: postgres
+    DB_DATABASE_NAME: immich
+  routing:
+    SUBDOMAIN_NAME: traefik
+    DOMAIN_NAME: example.invalid
+  routing_dns:
+    SUBDOMAIN_NAME: traefik
+    DOMAIN_NAME: example.invalid
+  routing_cloudflare:
+    CLOUDFLARE_API_EMAIL: replace-me@example.invalid
+    CLOUDFLARE_DNS_API_TOKEN: replace-me
+
+# NAS shares for the media_mounts role.
+media_mounts_server: nas.example.invalid
+media_mounts_username: replace-me
+media_mounts_password: replace-me
+
+# Hermes Agent secrets. Copy to private.yml and fill in; never commit real values.
+hermes_model_api_key: replace-me
+hermes_dashboard_password: replace-me
+hermes_dashboard_secret: replace-me
+hermes_api_server_key: ""
+
+# Rakazo startup secrets (ai_sandbox_03). Generate each once with: openssl rand -hex 32
+# Never regenerate rakazo_encryption_key: stored model credentials become unreadable.
+rakazo_postgres_password: "replace-me"
+rakazo_postgres_app_password: "replace-me"
+rakazo_better_auth_secret: "replace-me"
+rakazo_encryption_key: "replace-me"
+rakazo_screen_proxy_secret: "replace-me"
+rakazo_sandbox_supervisor_token: "replace-me"
+# Addresses allowed to register while sign-up is on (comma-separated).
+rakazo_signup_allowlist: "owner@example.invalid"
+
+# Tailscale single-use auth key (admin console > Settings > Keys). Used only on first join.
+tailscale_auth_key: "replace-me"

@@ -1,0 +1,22 @@
+---
+# LAN CIDR for the group: set ai_sandbox_lan_cidr in the gitignored private.yml next to this file.
+ai_sandbox_lan_cidr: "198.51.100.0/24"
+dsh_lan_cidr: "{{ ai_sandbox_lan_cidr }}"
+# DSH stack environment for the ai-sandbox Role.
+# The guest must be able to reach this LM Studio endpoint; the stack refuses to start without one.
+dsh_inference_host: "198.51.100.13" # placeholder; the real value is in private.yml
+dsh_lmstudio_models: ""
+
+# Host firewall for the DSH stack.
+baseline_ufw_rules:
+  - {port: "8443", proto: tcp, comment: "dsh sso", from_ip: "{{ ai_sandbox_lan_cidr }}"}
+  - {port: "18081", proto: tcp, comment: keycloak, from_ip: "{{ ai_sandbox_lan_cidr }}"}
+  # The Podman networks resolve service names through aardvark on the bridge gateway.
+  - {port: "53", proto: udp, from_ip: "198.18.0.0/15", comment: "podman DNS"}
+  - {port: "53", proto: tcp, from_ip: "198.18.0.0/15", comment: "podman DNS"}
+  # Podman's default (non-subnet) networks, e.g. net-control.
+  - {port: "53", proto: udp, from_ip: "10.89.0.0/16", comment: "podman default DNS"}
+  - {port: "53", proto: tcp, from_ip: "10.89.0.0/16", comment: "podman default DNS"}
+
+# Sandboxes share the bridge; keep host SSH off the Podman ranges.
+baseline_ssh_from: "{{ ai_sandbox_lan_cidr }}"

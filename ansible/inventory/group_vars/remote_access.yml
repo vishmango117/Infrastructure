@@ -1,0 +1,6 @@
+---
+compose_services_projects:
+  - rustdesk
+baseline_ufw_rules:
+  - {port: "21115:21119", comment: rustdesk}
+  - {port: "21116", proto: udp, comment: rustdesk}

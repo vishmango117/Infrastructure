@@ -1,0 +1,3 @@
+# Copy to addresses.yml (gitignored). Only needed for guests whose address Terraform
+# cannot know (no cloud-init address and no guest agent). Key is the inventory host name.
+example_host: 192.0.2.10

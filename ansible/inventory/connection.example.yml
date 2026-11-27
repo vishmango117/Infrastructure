@@ -1,0 +1,19 @@
+# Copy to connection.yml (gitignored) and fill in. Keys are group names; the most
+# specific group (k3s_server, k3s_agent) wins over the Role group.
+k3s_main:
+  ansible_user: administrator
+  ansible_ssh_private_key_file: ~/.ssh/example-key
+dns:
+  ansible_user: replace_me
+  ansible_ssh_private_key_file: ~/.ssh/example-key
+hermes_agent:
+  ansible_user: administrator
+  ansible_ssh_private_key_file: ~/.ssh/example-key
+
+# The firewall has no SSH. These are its API credentials and the interpreter that runs the collection's
+# modules on this machine (they need httpx installed). Host vars beat group_vars, so these win.
+opnsense:
+  ansible_host: firewall-address-goes-here
+  opnsense_api_key: key-id-goes-here
+  opnsense_api_secret: secret-goes-here
+  ansible_python_interpreter: /path/to/venvs/ansible/bin/python

@@ -1,10 +1,97 @@
 ---
-# Starter playbook. Add roles only after reviewing their impact.
-- name: Configure managed Linux hosts
-  hosts: linux_servers
-  become: true
-  gather_facts: true
+# Live VMs are only ever run in check mode unless the owner approves a real run with -e live_apply=true.
+- name: Guard the Live VMs
+  hosts: live_vms
+  gather_facts: false
   tasks:
-    - name: Report managed host
-      ansible.builtin.debug:
-        msg: "Ansible can reach {{ inventory_hostname }}"
+    - name: Refuse a real run on a Live VM without approval
+      ansible.builtin.assert:
+        that: ansible_check_mode or (live_apply | default(false) | bool)
+        fail_msg: "{{ inventory_hostname }} is a Live VM. Run with --check --diff, or pass -e live_apply=true after approval."
+        quiet: true
+
+- name: Baseline for every Standard VM
+  hosts: standard_vms
+  become: true
+  roles:
+    - baseline
+
+- name: Docker hosts
+  hosts: coreservices:cs_test:gameservices:dns:remote_access:finance
+  become: true
+  roles:
+    - docker
+
+# The NAS SMB server, user and password live in group_vars/all/private.yml.
+- name: Media shares for the media guests
+  hosts: coreservices:cs_test
+  become: true
+  roles:
+    - media_mounts
+
+- name: Settings for the dns hosts
+  hosts: dns
+  become: true
+  roles:
+    - dns_host
+
+- name: Compose services
+  hosts: coreservices:cs_test:gameservices:dns:remote_access:finance
+  become: true
+  roles:
+    - compose_services
+
+- name: AdGuard DNS
+  hosts: dns
+  become: true
+  roles:
+    - adguard_dns
+
+# The Hermes and Rakazo hosts sit in ai_sandbox for their label; scope the roles by hostname so neither
+# the DSH stack nor Docker lands on the wrong guest.
+- name: Docker for the Hermes and Rakazo hosts
+  hosts: ai_sandbox
+  become: true
+  roles:
+    - role: docker
+      when: inventory_hostname in ['ai_sandbox_02', 'ai_sandbox_03']
+
+- name: Hermes Agent
+  hosts: ai_sandbox
+  become: true
+  roles:
+    - role: hermes_agent
+      when: inventory_hostname == 'ai_sandbox_02'
+
+# Tailscale and Rakazo run on the Rakazo test guest only. Order matters: Baseline, Docker, Tailscale, Rakazo.
+# The tailnet name and LAN address Rakazo needs live in host_vars/ai_sandbox_03.yml.
+# If you join Tailscale by hand first, run Baseline and Docker with --skip-tags tailscale,rakazo.
+- name: Tailscale for the Rakazo host
+  hosts: ai_sandbox
+  become: true
+  tags: [tailscale]
+  roles:
+    - role: tailscale
+      when: inventory_hostname == 'ai_sandbox_03'
+
+- name: Rakazo
+  hosts: ai_sandbox
+  become: true
+  tags: [rakazo]
+  roles:
+    - role: rakazo
+      when: inventory_hostname == 'ai_sandbox_03'
+
+- name: DSH multi-sandbox stack
+  hosts: ai_sandbox
+  become: true
+  roles:
+    # Only the DSH guest; the Hermes host shares the group but not this stack.
+    - role: dsh_stack
+      when: inventory_hostname == 'ai_sandbox_01'
+
+- name: Firewall configuration
+  ansible.builtin.import_playbook: firewall.yml
+
+- name: Install the k3s cluster
+  ansible.builtin.import_playbook: k3s.yml
