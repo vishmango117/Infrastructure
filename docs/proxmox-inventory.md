@@ -15,7 +15,8 @@ Every Role below is managed by Terraform except the NAS, which has its own chang
 | dns | Two micro VMs (new) | `dns` | cloud-init | yes (created) | yes (`adguard_dns`) |
 | media | Standard VM | none yet | cloud-init | planned (new) | planned |
 | ai-sandbox-02 (Hermes) | Standard VM | `ai-sandbox-02` | cloud-init | yes (created) | yes |
-| ai-sandbox-03 (Rakazo) | Standard VM | `ai-sandbox-03` | cloud-init | planned (new) | planned |
+| ai-sandbox-03 (Rakazo) | Standard VM | `ai-sandbox-03` | cloud-init | yes (created) | Baseline and Docker |
+| bastion (jumpbox) | Standard VM | `bastion` | cloud-init | yes (created, second node) | Baseline |
 | remote-access | Standard VM (Live) | `remote-access` | older | yes (imported) | yes |
 | finance | Standard VM (Live) | `finance` | older | yes (imported) | Baseline and Docker |
 | k3s-main | 3 Standard VMs (one control plane, two workers) | `k3s-main` | cloud-init | yes (created) | yes |

@@ -1,0 +1,13 @@
+# Copy to terraform.tfvars (gitignored) and fill in real values.
+pm_endpoint  = "https://example.invalid:8006/"
+pm_api_token = "user@realm!token-name=replace-me"
+
+node_name       = "example.invalid" # the second node
+vm_id           = 0
+name            = "bastion-01"
+template_vm_id  = 0 # the Golden image template on that node
+mac_address     = null # Proxmox generates one
+ipv4_address    = "198.51.100.204/24"
+ipv4_gateway    = "198.51.100.254"
+ssh_public_keys = ["ssh-ed25519 AAAA... replace-me"] # one key only: ~/.ssh/HomeServer/bastion.pub
+dns_servers     = ["198.51.100.53", "198.51.100.54"]

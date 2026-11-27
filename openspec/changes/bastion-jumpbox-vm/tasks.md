@@ -2,15 +2,15 @@
 
 ## 1. Prerequisites and inputs
 
-- [ ] 1.1 Confirm the prerequisites: `modules/vm-cloudinit`, Golden image template `9003` on the second node (read it from an existing the second node Stack's `terraform.tfvars`), `ansible/inventory/generate.py`, the `tailscale` role in `ansible/roles/`, the controller's LAN address, and a free LAN address and VM ID. Verify by listing the Stacks, running `terraform plan` in one the second node Stack, and checking the address and ID against `hosts.yml`.
+- [x] 1.1 Confirm the prerequisites: `modules/vm-cloudinit`, Golden image template `9003` on the second node (read it from an existing the second node Stack's `terraform.tfvars`), `ansible/inventory/generate.py`, the `tailscale` role in `ansible/roles/`, the controller's LAN address, and a free LAN address and VM ID. Verify by listing the Stacks, running `terraform plan` in one the second node Stack, and checking the address and ID against `hosts.yml`.
 - [ ] 1.2 Add `**/inventory/credentials/` to `.gitignore` and add `ansible/inventory/host_vars/bastion_01.example.yml` with placeholder values for `bastion_pathways` (device names, ports, one address override), `bastion_controller_address`, `bastion_lockdown: false`, `baseline_admin_password_managed: true`, `baseline_ssh_from`, `baseline_ssh_interface` and `tailscale_hostname`. Verify `git check-ignore ansible/inventory/credentials/x` succeeds, the example holds only `198.51.100.x` addresses and device names, and `gitleaks` reports no finding.
 - [ ] 1.3 Create the gitignored `host_vars/bastion_01.yml` from the example with the real controller address and the first approved device list. Verify `git check-ignore` lists it and every `host` in `bastion_pathways` is an inventory host name or has an `address`.
 
 ## 2. Terraform Stack
 
-- [ ] 2.1 Create `terraform/homelab/stacks/bastion/` from `stacks/ai-sandbox-03`: `main.tf` with one `module "guest"` on `modules/vm-cloudinit` and `profile = "small"`, `variables.tf`, `providers.tf`, `versions.tf` and `terraform.tfvars.example` with placeholders only. Verify the comments state the shape, the Profile reason and why the name is not `JumpBox`.
-- [ ] 2.2 Create the gitignored `terraform.tfvars` with `node_name = "<second-node>"`, template `9003`, VM ID, name `bastion-01`, address, gateway, DNS servers and SSH keys. Run `terraform init -backend=false` and `terraform validate`. Verify both succeed and `git check-ignore` lists the file.
-- [ ] 2.3 Run `terraform plan` (through the controller tunnel if the Mac cannot reach Proxmox). Verify it adds exactly one guest on the second node with 1 core, 2048 MB and 16 GB, and that `terraform plan` in two other Stacks shows no change.
+- [x] 2.1 Create `terraform/homelab/stacks/bastion/` from `stacks/ai-sandbox-03`: `main.tf` with one `module "guest"` on `modules/vm-cloudinit` and `profile = "small"`, `variables.tf`, `providers.tf`, `versions.tf` and `terraform.tfvars.example` with placeholders only. Verify the comments state the shape, the Profile reason and why the name is not `JumpBox`.
+- [x] 2.2 Create the gitignored `terraform.tfvars` with `node_name = "<second-node>"`, template `9003`, VM ID, name `bastion-01`, address, gateway, DNS servers and SSH keys. Run `terraform init -backend=false` and `terraform validate`. Verify both succeed and `git check-ignore` lists the file.
+- [x] 2.3 Run `terraform plan` (through the controller tunnel if the Mac cannot reach Proxmox). Verify it adds exactly one guest on the second node with 1 core, 2048 MB and 16 GB, and that `terraform plan` in two other Stacks shows no change.
 
 ## 3. Baseline extension
 
@@ -33,7 +33,7 @@
 
 ## 6. Deploy and verify
 
-- [ ] 6.1 Apply the `bastion` Stack and regenerate `hosts.yml`. Verify the guest runs on the second node, `ssh -i <role-key> administrator@<guest> true` works from the controller, and only the new host entry was added to the inventory.
+- [x] 6.1 Apply the `bastion` Stack and regenerate `hosts.yml`. Verify the guest runs on the second node, `ssh -i <role-key> administrator@<guest> true` works from the controller, and only the new host entry was added to the inventory.
 - [ ] 6.2 Run `site.yml --limit bastion` twice in phase 1 with `baseline_admin_password_managed: true`. Verify the second run reports zero changed tasks, the password file exists at mode 0600 on the controller, SSH refuses the password, and the owner logs in at the Proxmox console of the guest as `administrator` with the generated password.
 - [ ] 6.3 Join the guest to the main tailnet (by hand, or with `tailscale_auth_key`). Verify `tailscale ip -4` returns an address, tailnet SSH from the owner's device works, and LAN SSH from the controller still works through the bootstrap rule.
 - [ ] 6.4 Put the controller on the tailnet (or choose a tailnet device to run Ansible from) and set `ansible_host` for the guest to its tailnet address in `host_vars/bastion_01.yml`. Verify `ansible -m ping bastion_01` works over the tailnet.

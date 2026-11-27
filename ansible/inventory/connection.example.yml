@@ -17,3 +17,7 @@ opnsense:
   opnsense_api_key: key-id-goes-here
   opnsense_api_secret: secret-goes-here
   ansible_python_interpreter: /path/to/venvs/ansible/bin/python
+bastion:
+  ansible_user: administrator
+  ansible_ssh_private_key_file: ~/.ssh/example-key
+  ansible_ssh_common_args: '-o StrictHostKeyChecking=accept-new'

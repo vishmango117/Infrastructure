@@ -44,10 +44,11 @@ ROLE_GROUPS = {
     "ai-sandbox-01": "ai_sandbox",
     "ai-sandbox-02": "ai_sandbox",
     "ai-sandbox-03": "ai_sandbox",
+    "bastion": "bastion",
 }
 EXCLUDED = {"firewall", "windows-desktop", "templates", "templates-second-node"}
-# Throwaway guests: rebuilt and reaped freely, so they are not protected as Live VMs.
-TEST_GROUPS = {"cs_test"}
+# Guests that hold no data of their own and are rebuilt freely, so they are not protected as Live VMs.
+TEST_GROUPS = {"cs_test", "bastion"}
 # Role categories. Core is production infrastructure; auxiliary is expedient and may be off.
 AUXILIARY_GROUPS = {"cs_test", "dev_sandbox", "ai_sandbox"}
 PRIVATE = re.compile(r"^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)")
