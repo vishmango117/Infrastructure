@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Add or remove AdGuard Home rewrites so the guest matches the records file."""
+import base64
+import json
+import sys
+import time
+import urllib.request
+
+records_path, base, user, password = sys.argv[1:5]
+base = base.rstrip("/")
+auth = base64.b64encode(f"{user}:{password}".encode()).decode()
+
+
+def call(path, data=None):
+    headers = {"Authorization": "Basic " + auth, "Content-Type": "application/json"}
+    req = urllib.request.Request(base + path, data=data, headers=headers)
+    with urllib.request.urlopen(req, timeout=10) as response:
+        body = response.read()
+        return json.loads(body) if body else None
+
+
+def list_rewrites():
+    for attempt in range(10):
+        try:
+            return call("/control/rewrite/list")
+        except Exception:
+            if attempt == 9:
+                raise
+            time.sleep(3)
+
+
+desired = {}
+for line in open(records_path):
+    parts = line.split()
+    if not parts:
+        continue
+    if len(parts) != 2:
+        raise ValueError(f"bad DNS record line: {line.strip()}")
+    domain, answer = parts
+    desired[domain] = answer
+
+current = {item["domain"]: item["answer"] for item in list_rewrites()}
+added = removed = 0
+for domain, answer in current.items():
+    if domain not in desired or desired[domain] != answer:
+        call("/control/rewrite/delete", json.dumps({"domain": domain, "answer": answer}).encode())
+        removed += 1
+for domain, answer in desired.items():
+    if current.get(domain) != answer:
+        call("/control/rewrite/add", json.dumps({"domain": domain, "answer": answer}).encode())
+        added += 1
+
+if added or removed:
+    print(f"added={added} removed={removed}")
+else:
+    print("no changes")

@@ -1,0 +1,6 @@
+{% for r in dns_custom_records %}
+{{ r.host }}.{{ adguard_domain }} {{ r.lan_ip }}
+{% if r.get('ts_ip') %}
+{{ r.host }}.ts.{{ adguard_domain }} {{ r.ts_ip }}
+{% endif %}
+{% endfor %}

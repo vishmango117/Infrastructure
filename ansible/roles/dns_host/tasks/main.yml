@@ -1,0 +1,45 @@
+---
+- name: Resolver drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/resolved.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: dns_host_disable_stub_listener
+
+- name: Stop the systemd-resolved stub listener binding port 53
+  ansible.builtin.copy:
+    dest: /etc/systemd/resolved.conf.d/10-dns-host.conf
+    content: |
+      [Resolve]
+      DNSStubListener=no
+    owner: root
+    group: root
+    mode: "0644"
+  when: dns_host_disable_stub_listener
+
+# Check what is really listening instead of trusting a handler: a handler is lost if an
+# earlier run failed after writing the file, and the next run then sees nothing to change.
+- name: Check whether the stub listener is still bound
+  ansible.builtin.command: ss -lnH "( sport = :53 )"
+  register: dns_host_port_53
+  changed_when: false
+  check_mode: false
+  when: dns_host_disable_stub_listener
+
+- name: Restart systemd-resolved while its stub still listens
+  ansible.builtin.service:
+    name: systemd-resolved
+    state: restarted
+  when:
+    - dns_host_disable_stub_listener
+    - "'127.0.0.53' in dns_host_port_53.stdout"
+
+- name: The host resolves through the upstream servers, not the stub it just lost
+  ansible.builtin.file:
+    src: /run/systemd/resolve/resolv.conf
+    dest: /etc/resolv.conf
+    state: link
+    force: true
+  when: dns_host_disable_stub_listener

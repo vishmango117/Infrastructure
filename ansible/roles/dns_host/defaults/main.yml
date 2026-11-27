@@ -1,0 +1,4 @@
+---
+# Free port 53 on the host for the resolver container by turning off the
+# systemd-resolved stub listener.
+dns_host_disable_stub_listener: true

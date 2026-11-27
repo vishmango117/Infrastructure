@@ -1,0 +1,82 @@
+---
+- name: Refuse missing AdGuard inputs
+  ansible.builtin.assert:
+    that:
+      - adguard_admin_user | length > 0
+      - adguard_admin_password | length > 0
+      - adguard_admin_password_hash | length > 0
+      - adguard_admin_password_hash.startswith("$2y$10$")
+      - adguard_image_tag | length > 0
+      - adguard_domain | length > 0
+      - adguard_upstream_dns | length > 0
+    fail_msg: Set the AdGuard values in the gitignored dns private vars.
+    quiet: true
+
+- name: Assert the bcrypt hash matches the password
+  ansible.builtin.command:
+    cmd: python3 -c 'import bcrypt, sys; assert bcrypt.checkpw(sys.argv[1].encode(), sys.argv[2].encode())' "{{ adguard_admin_password }}" "{{ adguard_admin_password_hash }}"
+  changed_when: false
+  no_log: true
+
+- name: AdGuard data directory
+  ansible.builtin.file:
+    path: "{{ adguard_data_dir }}"
+    state: directory
+    owner: "{{ adguard_owner }}"
+    group: "{{ adguard_owner }}"
+    mode: "0755"
+
+# Seed only when the admin user is absent. A default config written at first start
+# is replaced once; later UI settings are left alone.
+- name: Check whether the AdGuard admin user is seeded
+  ansible.builtin.command:
+    cmd: 'grep -q "{{ adguard_admin_user }}" "{{ adguard_data_dir }}/AdGuardHome.yaml"'
+  failed_when: false
+  changed_when: false
+  register: adguard_seeded
+
+- name: Seed AdGuard configuration once
+  ansible.builtin.template:
+    src: AdGuardHome.yaml.j2
+    dest: "{{ adguard_data_dir }}/AdGuardHome.yaml"
+    force: true
+    owner: "{{ adguard_owner }}"
+    group: "{{ adguard_owner }}"
+    mode: "0644"
+  when: adguard_seeded.rc != 0
+  register: adguard_seed
+
+- name: Restart AdGuard Home after the seed
+  ansible.builtin.command:
+    cmd: docker compose restart adguardhome
+    chdir: "{{ adguard_project_dir }}"
+  when: adguard_seed.changed
+  changed_when: true
+
+- name: Render the DNS record list
+  ansible.builtin.template:
+    src: records.txt.j2
+    dest: /tmp/adguard-records.txt
+    mode: "0600"
+  changed_when: false
+
+- name: Render the reconcile script
+  ansible.builtin.template:
+    src: reconcile.py.j2
+    dest: /tmp/adguard-reconcile.py
+    mode: "0755"
+  changed_when: false
+
+- name: Reconcile AdGuard rewrites through the API
+  ansible.builtin.command:
+    cmd: python3 /tmp/adguard-reconcile.py /tmp/adguard-records.txt "{{ adguard_api_base }}" "{{ adguard_admin_user }}" "{{ adguard_admin_password }}"
+  register: adguard_records
+  changed_when: "'no changes' not in adguard_records.stdout"
+
+- name: Remove temporary files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /tmp/adguard-records.txt
+    - /tmp/adguard-reconcile.py

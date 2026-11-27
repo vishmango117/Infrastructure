@@ -1,0 +1,11 @@
+---
+adguard_project_dir: /srv/services/routing_dns
+adguard_data_dir: "{{ adguard_project_dir }}/adguard/confdir"
+adguard_owner: administrator
+adguard_domain: ""
+adguard_api_base: http://127.0.0.1:3000
+adguard_image_tag: ""
+adguard_admin_user: ""
+adguard_admin_password: ""
+adguard_admin_password_hash: ""
+adguard_upstream_dns: []

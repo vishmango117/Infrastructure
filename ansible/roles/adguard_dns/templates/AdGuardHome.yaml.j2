@@ -1,0 +1,19 @@
+# Seed written once by Ansible. AdGuard Home updates this file after the first start.
+bind_host: 0.0.0.0
+bind_port: 80
+http:
+  address: 0.0.0.0:80
+users:
+  - name: "{{ adguard_admin_user }}"
+    password: "{{ adguard_admin_password_hash }}"
+auth_attempts: 5
+block_auth_min: 15
+dns:
+  bind_hosts:
+    - 0.0.0.0
+  port: 53
+  upstream_dns:
+{% for server in adguard_upstream_dns %}
+    - "{{ server }}"
+{% endfor %}
+  rewrites: []
