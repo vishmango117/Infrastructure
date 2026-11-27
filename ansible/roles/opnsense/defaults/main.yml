@@ -1,0 +1,22 @@
+---
+# The firewall is reached over its API from the control machine; no SSH, no remote facts.
+opnsense_api_port: 443
+opnsense_ssl_verify: false # fresh install ships a self-signed certificate; pin it later
+opnsense_in_path: false # true only once the owner has chosen a network design
+opnsense_dns_enabled: false # resolver config belongs to the in-path design
+opnsense_savepoint_before_changes: true
+
+# Names the owner assigned in the installer. Left empty until then, so the role can refuse.
+opnsense_wan_interface: ""
+opnsense_lan_interface: ""
+
+# Network the LAN side will serve. Must not be 192.168.1.x (the router's subnet).
+opnsense_lan_network: ""
+
+# Host entries used by firewall rules and aliases. Public values only; see group_vars/opnsense.yml.
+opnsense_aliases: [] # [{name:, content:, description:}]
+opnsense_rules: [] # applied only when opnsense_in_path is true
+opnsense_dns_blocklists: [] # [{name:, download_urls:, domains_allow:}]
+
+# API target: the address the firewall answers on (its WAN address). See inventory/addresses.yml.
+opnsense_host: "{{ ansible_host }}"

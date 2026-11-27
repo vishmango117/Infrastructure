@@ -1,0 +1,48 @@
+---
+- name: Refuse to join without a token
+  ansible.builtin.assert:
+    that: k3s_token | default('') | length > 0
+    fail_msg: Set k3s_token in the gitignored group_vars/all/private.yml.
+    quiet: true
+
+- name: Allow cluster traffic from the other k3s nodes
+  community.general.ufw:
+    rule: allow
+    from_ip: "{{ hostvars[item.0].ansible_host }}"
+    port: "{{ item.1.port }}"
+    proto: "{{ item.1.proto }}"
+    comment: k3s
+  loop: "{{ groups['k3s_main'] | product([{'port': '10250', 'proto': 'tcp'}, {'port': '8472', 'proto': 'udp'}]) | list }}"
+  when: hostvars[item.0].ansible_host != ansible_host
+
+- name: Allow pod and service networks
+  community.general.ufw:
+    rule: allow
+    from_ip: "{{ item }}"
+    comment: k3s pods and services
+  loop: "{{ k3s_cluster_cidrs }}"
+
+- name: Download the k3s installer
+  ansible.builtin.get_url:
+    url: https://get.k3s.io
+    dest: /usr/local/bin/k3s-install.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the k3s agent and join the cluster
+  ansible.builtin.command:
+    cmd: /usr/local/bin/k3s-install.sh agent
+    creates: /etc/systemd/system/k3s-agent.service
+  environment:
+    INSTALL_K3S_VERSION: "{{ k3s_version }}"
+    K3S_TOKEN: "{{ k3s_token }}"
+    K3S_URL: "https://{{ hostvars[groups['k3s_server'][0]].ansible_host }}:6443"
+  no_log: true
+
+- name: The k3s agent is running
+  ansible.builtin.service:
+    name: k3s-agent
+    state: started
+    enabled: true
+  ignore_errors: "{{ ansible_check_mode }}"

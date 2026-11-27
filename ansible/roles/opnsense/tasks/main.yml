@@ -1,0 +1,88 @@
+---
+# The firewall is configured through its API from the control machine: these modules run locally and call
+# the API over HTTPS. OPNsense runs no SSH service by default, so there is nothing to connect to; group_vars/opnsense.yml
+# sets ansible_connection: ansible.builtin.local for the group.
+#
+# Auth and target come from module_defaults on the play (see playbooks/firewall.yml). Interface assignment
+# itself has no module in this collection, so it stays a one-time step in the installer or web UI.
+
+- name: Require an API credential
+  ansible.builtin.assert:
+    that:
+      - opnsense_api_key | default('') | length > 0
+      - opnsense_api_secret | default('') | length > 0
+    fail_msg: No OPNsense API key. Create one in the web UI, then put it in inventory/group_vars/opnsense/private.yml.
+    quiet: true
+
+- name: Refuse a network design that is not fully described
+  ansible.builtin.assert:
+    that:
+      - opnsense_wan_interface | length > 0
+      - opnsense_lan_interface | length > 0
+      - opnsense_lan_network | length > 0
+    fail_msg: >-
+      opnsense_in_path is true but an interface name or the LAN network is unset. Assign the interfaces in
+      the installer first, and pick a LAN network that is not the router's subnet.
+    quiet: true
+  when: opnsense_in_path | default(false) | bool
+
+- name: Refuse to answer on the network while out of the path
+  ansible.builtin.assert:
+    that:
+      - not (opnsense_dns_enabled | default(false) | bool)
+      - opnsense_rules | length == 0
+    fail_msg: >-
+      The resolver or firewall rules are set while opnsense_in_path is false. With no assigned LAN network the
+      firewall would answer on the home network instead of the lab segment. Set opnsense_in_path=true first.
+      Address tables (opnsense_aliases) are always safe and stay outside this guard.
+    quiet: true
+
+- name: Keep an address table for later rules
+  oxlorg.opnsense.alias:
+    name: "{{ item.name }}"
+    type: host
+    content: "{{ item.content }}"
+    description: "{{ item.description | default('') }}"
+  loop: "{{ opnsense_aliases }}"
+
+- name: Point the resolver at the upstream servers
+  oxlorg.opnsense.unbound_general:
+    interfaces: "{{ [opnsense_lan_interface] if opnsense_in_path | default(false) | bool else [] }}"
+    dnssec: true
+    aaaa_only_mode: false
+    register_system_records: true
+    local_zone_type: "{{ opnsense_local_zone_type | default('none') }}"
+    wpad: false
+    reload: "{{ opnsense_reload | default(false) }}"
+  when: opnsense_dns_enabled | default(false) | bool
+
+- name: Load the DNS blocklists
+  oxlorg.opnsense.unbound_dnsbl:
+    name: "{{ item.name }}"
+    download_urls: "{{ item.download_urls }}"
+    domains_allow: "{{ item.domains_allow | default([]) }}"
+    source_networks: "{{ [opnsense_lan_network] if opnsense_in_path | default(false) | bool else [] }}"
+  loop: "{{ opnsense_dns_blocklists }}"
+  when: opnsense_dns_enabled | default(false) | bool
+
+- name: Save the ruleset before changing it
+  oxlorg.opnsense.savepoint:
+    action: create
+  when:
+    - opnsense_in_path | default(false) | bool
+    - not ansible_check_mode
+    - opnsense_savepoint_before_changes
+
+- name: Apply the firewall rules
+  oxlorg.opnsense.rule:
+    description: "{{ item.description }}"
+    interface: "{{ item.interface | default(opnsense_lan_interface) }}"
+    action: "{{ item.action | default('block') }}"
+    protocol: "{{ item.protocol | default('TCP') }}"
+    source_net: "{{ item.source_net }}"
+    destination_net: "{{ item.destination_net | default('0.0.0.0/0') }}"
+    destination_port: "{{ item.destination_port | default(0) }}"
+    direction: "{{ item.direction | default('any') }}"
+    enabled: "{{ item.enabled | default(true) }}"
+    reload: "{{ opnsense_reload | default(false) }}"
+  loop: "{{ opnsense_rules }}"
