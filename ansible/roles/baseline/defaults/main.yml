@@ -1,0 +1,29 @@
+---
+baseline_admin_user: administrator
+# Public keys allowed to log in as the admin user. Supply them from the gitignored
+# group_vars/all/private.yml. The role refuses to turn off password login without one.
+baseline_admin_authorized_keys: []
+
+baseline_apt_upgrade: true
+baseline_packages:
+  - ca-certificates
+  - curl
+  - fail2ban
+  - gnupg
+  - htop
+  - qemu-guest-agent
+  - ufw
+  - unattended-upgrades
+  - vim
+
+baseline_ssh_key_only: true
+baseline_ssh_port: 22
+# Extra firewall rules, each {port, proto, rule, from_ip, comment}. SSH is always allowed.
+baseline_ufw_rules: []
+
+baseline_fail2ban_maxretry: 5
+baseline_fail2ban_findtime: 10m
+baseline_fail2ban_bantime: 1h
+
+# Source CIDR for the SSH rule; 'any' keeps the existing estate behaviour.
+baseline_ssh_from: any

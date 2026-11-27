@@ -1,0 +1,13 @@
+---
+media_mounts_root: /mnt/media
+# Shares to mount, each {name, server_path}. The NAS address comes from the gitignored
+# group_vars/all/private.yml (media_mounts_server) and the credentials from
+# media_mounts_username and media_mounts_password.
+media_mounts_shares: []
+media_mounts_server: ""
+media_mounts_username: ""
+media_mounts_password: ""
+media_mounts_owner_uid: 1000
+# The group that owns the shares on the guest; the media players run with this gid.
+media_mounts_group_name: sharedmedia
+media_mounts_owner_gid: 1001

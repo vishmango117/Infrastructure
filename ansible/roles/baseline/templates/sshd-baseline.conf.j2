@@ -1,0 +1,5 @@
+# Managed by Ansible (baseline role). Named 00- so it wins over later drop-ins.
+PasswordAuthentication {{ 'no' if baseline_ssh_key_only else 'yes' }}
+KbdInteractiveAuthentication {{ 'no' if baseline_ssh_key_only else 'yes' }}
+PermitRootLogin no
+PubkeyAuthentication yes

@@ -1,0 +1,90 @@
+---
+- name: Refuse to mount without a server and credentials
+  ansible.builtin.assert:
+    that:
+      - media_mounts_server | length > 0
+      - media_mounts_username | length > 0
+      - media_mounts_password | length > 0
+    fail_msg: Set media_mounts_server, media_mounts_username and media_mounts_password in the gitignored private vars.
+    quiet: true
+  when: media_mounts_shares | length > 0
+
+- name: Install the CIFS client
+  ansible.builtin.apt:
+    name: cifs-utils
+    state: present
+
+- name: Shared media group exists
+  ansible.builtin.group:
+    name: "{{ media_mounts_group_name }}"
+    gid: "{{ media_mounts_owner_gid }}"
+    state: present
+
+- name: Credentials file for the shares
+  ansible.builtin.copy:
+    dest: /etc/media-mounts.credentials
+    content: |
+      username={{ media_mounts_username }}
+      password={{ media_mounts_password }}
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  when: media_mounts_shares | length > 0
+
+# Only the mode is set, not the owner: once a share is mounted, the directory shows the
+# mount's own ownership, and resetting it would report a change on every run.
+- name: Mount point directories
+  ansible.builtin.file:
+    path: "{{ media_mounts_root }}/{{ item.name }}"
+    state: directory
+    mode: "0755"
+  loop: "{{ media_mounts_shares }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Record the shares in fstab (systemd mounts them on first access)
+  ansible.posix.mount:
+    path: "{{ media_mounts_root }}/{{ item.name }}"
+    src: "//{{ media_mounts_server }}/{{ item.server_path }}"
+    fstype: cifs
+    opts: "credentials=/etc/media-mounts.credentials,uid={{ media_mounts_owner_uid }},gid={{ media_mounts_owner_gid }},_netdev,nofail,x-systemd.automount"
+    state: present
+  register: media_mounts_fstab
+  loop: "{{ media_mounts_shares }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+# Cheap and safe to repeat, and it does not depend on an earlier run having got this far.
+- name: Reload systemd so it knows the automount units
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  changed_when: false
+  check_mode: false
+
+- name: Systemd unit name of each automount
+  ansible.builtin.command: systemd-escape --path --suffix=automount {{ media_mounts_root }}/{{ item.name }}
+  register: media_mounts_units
+  loop: "{{ media_mounts_shares }}"
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: false
+  check_mode: false
+
+- name: Automount units are active
+  ansible.builtin.systemd_service:
+    name: "{{ item.stdout }}"
+    state: started
+  loop: "{{ media_mounts_units.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when: not ansible_check_mode
+
+- name: Touch each share once so it is mounted
+  ansible.builtin.command: ls {{ media_mounts_root }}/{{ item.name }}
+  loop: "{{ media_mounts_shares }}"
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: false
+  check_mode: false
+  when: media_mounts_shares | length > 0

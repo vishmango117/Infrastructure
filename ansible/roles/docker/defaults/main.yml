@@ -1,0 +1,5 @@
+---
+# docker: Docker's own apt repository (what the Live VMs run). ubuntu: Ubuntu's packages,
+# a fallback if Docker's repository does not yet publish the guest's Ubuntu release.
+docker_package_source: docker
+docker_admin_user: administrator
