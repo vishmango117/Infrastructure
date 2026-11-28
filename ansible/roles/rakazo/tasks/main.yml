@@ -122,3 +122,9 @@
           - compose.yml
         state: present
         pull: missing
+      register: rakazo_up
+      # The upstream file has three one-shot containers that start on every `up`. They are not a change.
+      changed_when: >-
+        (rakazo_up.actions | default([])
+        | rejectattr('id', 'in', ['rakazo-computer-1', 'rakazo-data-init-1', 'rakazo-migrate-1'])
+        | list | length) > 0

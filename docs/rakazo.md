@@ -57,7 +57,8 @@ The LAN origin uses plain HTTP. Use it for testing. Use the tailnet origin for a
 - SSH over the tailnet address works with `ufw` on.
 - `iptables -S DOCKER-USER` shows the `rakazo-c` drops. They remain after `ufw reload` and a reboot.
 - A bot computer reaches a public site and cannot reach a LAN address.
-- A second run of the playbook reports no changed task.
+- A second run of the playbook reports no changed task. The upstream file starts three one-shot containers (`computer`, `data-init`, `migrate`) on every run. The role does not count them as a change.
+- After a reboot, the guest rejoins the tailnet, the service answers on both origins, and the egress drops are still present.
 
 ## Sign-up
 
