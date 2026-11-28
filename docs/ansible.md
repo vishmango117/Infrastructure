@@ -84,7 +84,7 @@ Check-mode runs against the real guests are still to do, and are blocked by:
 
 - The Live VMs use personal accounts whose `sudo` needs a password, which Ansible does not have. Options: an admin user with key-only sudo (what Baseline creates), or a sudo password supplied at run time.
 - Two guests present changed SSH host keys (one was rebuilt). Verify the new keys through the Proxmox console, then update `known_hosts`.
-- The finance guest's login is not recorded.
+- The finance guest was rebuilt from the Golden image. It uses `administrator` and the key `~/.ssh/HomeServer/finance`.
 
 ## Known differences from the Live VMs
 

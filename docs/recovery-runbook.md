@@ -22,7 +22,7 @@ How to rebuild the Homelab after a total loss, in dependency order. For each Rol
 | 6 | coreservices | 0, 2, 3, 4, 5 | `coreservices` | `site.yml --limit coreservices` | Restore the photo library, databases and media config from the NAS and exports |
 | 7 | gameservices | 0, 3, 4, 5 | `gameservices` | `site.yml --limit gameservices` | Restore world and server data |
 | 8 | remote-access | 0, 3, 5 | `remote-access` | `site.yml --limit remote_access` | The RustDesk key pair is created on first start; re-issue it to clients |
-| 9 | finance | 0, 3, 5 | `finance` | `site.yml --limit finance` | Deploy the application from its own repository and restore its database dump |
+| 9 | finance | 0, 3, 5 | `finance` | `site.yml --limit finance -e live_apply=true` | Make the key `~/.ssh/HomeServer/finance` first (see "Create a new VM" in `docs/homelab-vm-shapes.md`). Deploy the application from its own repository and restore its database dump |
 | 10 | data-platform, dev-sandbox | 0, 3, 5 | `data-platform`, `dev-sandbox` | `site.yml --limit data_platform` / `dev_sandbox` (Baseline only) | Their contents are not described yet |
 | 11 | k3s-main | 0, 1, 3, 5 | `k3s-main` | `k3s.yml` | None; the cluster join token comes from the gitignored vars. Nodes must span both Proxmox nodes; each is cloned from the template on its own node |
 | 12 | windows-desktop | 0, 3 | `windows-desktop` | none | Install Windows from its installer image and attach the drivers disc by hand |

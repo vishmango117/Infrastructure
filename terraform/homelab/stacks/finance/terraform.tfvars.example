@@ -1,9 +1,13 @@
 # Copy to terraform.tfvars (gitignored) and fill in real values.
-pm_endpoint  = "https://pve.example.invalid:8006/"
-pm_api_token = "user@realm!token-name=00000000-0000-0000-0000-000000000000"
+pm_endpoint  = "https://example.invalid:8006/"
+pm_api_token = "user@realm!token-name=replace-me"
 
-node_name   = "node-a"
-vm_id       = 0 # replace with the real VM ID
-name        = "example"
-mac_address = "00:00:00:00:00:00"
-installer_iso = "local:iso/example.iso"
+node_name       = "pve"
+vm_id           = 0
+name            = "meridian"
+template_vm_id  = 0 # the Golden image template on this node
+mac_address     = null # Proxmox generates one; set it to keep a DHCP reservation
+ipv4_address    = "198.51.100.205/24"
+ipv4_gateway    = "198.51.100.254"
+ssh_public_keys = ["ssh-ed25519 AAAA... replace-me"] # one key only: ~/.ssh/HomeServer/finance.pub
+dns_servers     = ["198.51.100.53", "198.51.100.54"]

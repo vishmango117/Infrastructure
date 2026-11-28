@@ -18,7 +18,7 @@ Every Role below is managed by Terraform except the NAS, which has its own chang
 | ai-sandbox-03 (Rakazo) | Standard VM | `ai-sandbox-03` | cloud-init | yes (created) | Baseline and Docker |
 | bastion (jumpbox) | Standard VM | `bastion` | cloud-init | yes (created, second node) | Baseline |
 | remote-access | Standard VM (Live) | `remote-access` | older | yes (imported) | yes |
-| finance | Standard VM (Live) | `finance` | older | yes (imported) | Baseline and Docker |
+| finance | Standard VM | `finance` | cloud-init | yes (rebuilt from the Golden image) | Baseline and Docker |
 | k3s-main | 3 Standard VMs (one control plane, two workers) | `k3s-main` | cloud-init | yes (created) | yes |
 | controller | Standard VM (Live) | `controller` | older | yes (imported) | Baseline only |
 | data-platform | Standard VM (Live) | `data-platform` | older | yes (imported) | Baseline only |

@@ -16,44 +16,58 @@ variable "pm_insecure" {
 }
 
 variable "node_name" {
-  description = "Proxmox node that hosts the gameservices guest."
+  description = "Proxmox node hosting the finance guest."
   type        = string
 }
 
 variable "vm_id" {
-  description = "Proxmox VM ID of the gameservices guest."
+  description = "VM ID of the finance guest."
   type        = number
 }
 
 variable "name" {
-  description = "Guest name as recorded on the live VM."
+  description = "Name of the finance guest."
   type        = string
+}
+
+variable "template_vm_id" {
+  description = "Golden image template on this node."
+  type        = number
 }
 
 variable "mac_address" {
-  description = "MAC address of the guest's network device."
+  description = "Stable MAC address for the guest's vmbr0. Generate once, then never change it."
   type        = string
+}
+
+variable "ipv4_address" {
+  description = "Static IPv4 address with subnet width, for example 198.51.100.201/24."
+  type        = string
+}
+
+variable "ipv4_gateway" {
+  description = "IPv4 gateway for the guest."
+  type        = string
+}
+
+variable "ssh_public_keys" {
+  description = "SSH public keys for the administrator account."
+  type        = list(string)
+}
+
+variable "dns_servers" {
+  description = "DNS resolvers for the guest."
+  type        = list(string)
 }
 
 variable "tags" {
-  description = "Tags set on the guest (none on the live VM)."
+  description = "Proxmox tags for the guest."
   type        = list(string)
-  default     = []
+  default     = ["finance"]
 }
 
 variable "description" {
-  description = "Guest description (none on the live VM)."
+  description = "Proxmox description for the guest."
   type        = string
-  default     = null
-}
-
-variable "installer_iso" {
-  description = "Installer image still attached to the guest, as a volume ID."
-  type        = string
-}
-
-variable "started" {
-  description = "Desired power state (running on the live VM)."
-  type        = bool
-  default     = true
+  default     = "Meridian finance site"
 }
