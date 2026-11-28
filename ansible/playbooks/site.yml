@@ -66,13 +66,13 @@
 # Tailscale and Rakazo run on the Rakazo test guest only. Order matters: Baseline, Docker, Tailscale, Rakazo.
 # The tailnet name and LAN address Rakazo needs live in host_vars/ai_sandbox_03.yml.
 # If you join Tailscale by hand first, run Baseline and Docker with --skip-tags tailscale,rakazo.
-- name: Tailscale for the Rakazo host
-  hosts: ai_sandbox
+- name: Tailscale for the Rakazo host and the jumpbox
+  hosts: ai_sandbox:bastion
   become: true
   tags: [tailscale]
   roles:
     - role: tailscale
-      when: inventory_hostname == 'ai_sandbox_03'
+      when: inventory_hostname in ['ai_sandbox_03', 'bastion_01']
 
 - name: Rakazo
   hosts: ai_sandbox

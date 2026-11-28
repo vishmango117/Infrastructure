@@ -27,7 +27,7 @@
 
 - [ ] 4.1 Create `ansible/roles/tailscale/` with `defaults/main.yml` and `tasks/main.yml`: add the vendor apt repository, install the package, assert a non-placeholder `tailscale_auth_key` only when `tailscale status --json` is not `Running`, and run `tailscale up --authkey ... --hostname ...` with `no_log`. Verify a missing key stops the role by variable name and a joined guest reports no changed task.
 - [ ] 4.2 Add the `tailscale serve --bg --https=443` task for the Rakazo web target, guarded by a `tailscale serve status` check, and fail with the admin-console message when HTTPS certificates are off. Verify `tailscale serve status` shows one tailnet-only HTTPS entry and no Funnel entry.
-- [ ] 4.3 Run the role on the guest twice. Verify the guest appears on the tailnet under its host name, the second run reports zero changed tasks, and `tailscale ip -4` returns an address in `100.64.0.0/10`.
+- [x] 4.3 Run the role on the guest twice. Verify the guest appears on the tailnet under its host name, the second run reports zero changed tasks, and `tailscale ip -4` returns an address in `100.64.0.0/10`.
 - [ ] 4.4 Add `docs/guides/Guide-Tailscale.md` (install, join, serve, status, remove from tailnet) and link it from `docs/guides/Guide-Start-Here.md` and `Guide-Model-Gateway-and-Tailscale.md`. Verify each command in the guide runs as written on the guest.
 
 ## 5. Rakazo role

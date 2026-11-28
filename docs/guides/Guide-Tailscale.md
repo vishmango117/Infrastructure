@@ -7,7 +7,15 @@ tags: [guide, tailscale, network]
 Tailscale joins your devices into a private network, a tailnet. Each device gets an address in `100.64.0.0/10` and a MagicDNS name.
 
 ## Where it runs
-Guest `ai-sandbox-03` only. Role: `tailscale`. Other guests joined by hand. See [[Guide-Model-Gateway-and-Tailscale]].
+Guests `ai-sandbox-03` and `bastion-01`. Role: `tailscale`. Other guests joined by hand. See [[Guide-Model-Gateway-and-Tailscale]].
+
+## Join with the role
+1. Put a reusable auth key in a gitignored vars file (`tailscale_auth_key`), for example a file in `/tmp` with mode 600. Do not put it on the command line.
+2. Run: `ansible-playbook playbooks/site.yml --limit bastion_01,ai_sandbox_03 --tags tailscale -e @<vars-file> -e tailscale_serve_target=`.
+3. Delete the vars file. A second run needs no key: a guest that is already on the tailnet skips the join.
+4. Test: `tailscale ping <tailnet-ip>`, then `ssh -i ~/.ssh/HomeServer/<role> administrator@<guest>.<tailnet>.ts.net`.
+- The guest's `ufw` does not block tailnet SSH. Tailscale accepts its own interface traffic first.
+- A shell history file keeps a typed `export TS_AUTH_KEY=...` in plain text. Remove that line and expire the key in the admin console when you finish.
 
 ## Set up once
 1. In the admin console, enable MagicDNS and HTTPS certificates.

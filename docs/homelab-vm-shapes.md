@@ -72,7 +72,7 @@ Every guest gets its own SSH key pair in `~/.ssh/HomeServer/` on the operator ma
         IdentityFile ~/.ssh/HomeServer/<role>
         IdentitiesOnly yes
     ```
-    Test it with `ssh <guest-name> 'hostname; id -un'`. `IdentitiesOnly yes` stops SSH from offering every key in the agent, which can trip fail2ban. The file is outside the repository, so the address stays private.
+    Test it with `ssh <guest-name> 'hostname; id -un'`. When the guest joins Tailscale, add a second `Host ts-<guest-name>` with the MagicDNS name as `HostName`. `IdentitiesOnly yes` stops SSH from offering every key in the agent, which can trip fail2ban. The file is outside the repository, so the address stays private.
 11. Run `scripts/backup-tfstate.sh` so the new state file is copied. Update the docs that list guests (see `docs/proxmox-inventory.md`).
 
 ### Keys that live on other hosts
