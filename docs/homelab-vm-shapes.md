@@ -64,7 +64,16 @@ Every guest gets its own SSH key pair in `~/.ssh/HomeServer/` on the operator ma
 7. Add the Role to the gitignored `ansible/inventory/connection.yml` with `ansible_user: administrator` and `ansible_ssh_private_key_file: ~/.ssh/HomeServer/<role>`. Add the same entry, with placeholders, to `connection.example.yml`.
 8. If the guest must trust only its own key, set `baseline_admin_authorized_keys` to that public key in the gitignored `host_vars/<host>.yml`. Baseline adds keys; it never removes the cloud-init key.
 9. Run Baseline from the controller: `ansible-playbook playbooks/site.yml --limit <host>`. Check that SSH works with the Role key and that `sudo -n true` succeeds.
-10. Run `scripts/backup-tfstate.sh` so the new state file is copied. Update the docs that list guests (see `docs/proxmox-inventory.md`).
+10. Add the guest to `~/.ssh/config` on the operator machine, so that `ssh <guest>` works with the key you already have. Name the `Host` like the guest. Do this for every new guest, in the same session:
+    ```sshconfig
+    Host <guest-name>
+        HostName <guest-address>
+        User administrator
+        IdentityFile ~/.ssh/HomeServer/<role>
+        IdentitiesOnly yes
+    ```
+    Test it with `ssh <guest-name> 'hostname; id -un'`. `IdentitiesOnly yes` stops SSH from offering every key in the agent, which can trip fail2ban. The file is outside the repository, so the address stays private.
+11. Run `scripts/backup-tfstate.sh` so the new state file is copied. Update the docs that list guests (see `docs/proxmox-inventory.md`).
 
 ### Keys that live on other hosts
 - The controller keeps older per-guest keys in `~/.ssh/ansible/`. Copy any that are missing into the Mac folder: `scp <controller>:.ssh/ansible/<key> <controller>:.ssh/ansible/<key>.pub ~/.ssh/HomeServer/`. Keep mode 600 on the private file.
