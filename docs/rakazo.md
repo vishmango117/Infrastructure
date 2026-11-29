@@ -82,6 +82,17 @@ unset OWNER_EMAIL OWNER_PASSWORD
 - To remove an account: `sudo docker compose exec api node dist/cli/admin.js account delete <email> --confirm` (leave out `--confirm` to preview). This deletes the account and its workspace.
 - Email recovery of a forgotten password does not work without SMTP.
 
+## Local models
+
+Rakazo refuses a model endpoint on a private address (LAN, loopback, `.local`) with the message "Private model endpoints need MCP_ALLOW_PRIVATE_ENDPOINT=true on the API and worker". `rakazo_allow_private_endpoints: true` in `host_vars/ai_sandbox_03.yml` sets that variable on both. The role default is `false`.
+
+- The setting applies to every user, and it applies on save, on discovery and on every run. With open registration, anyone who registers can make the API connect to any LAN address. Close registration, or accept that risk.
+- The API and the worker make the model calls. Bot computers do not, so their restricted egress does not matter here.
+- The model server must listen on an address the guest can reach. LM Studio listens on loopback by default. Start it for the network (`lms server start --bind 0.0.0.0`) and check the macOS firewall.
+- Use the LAN address or the tailnet address of the model machine: `http://<address>:<port>/v1`. A tailnet address works from the guest, because the guest is on the same tailnet.
+- Check from the guest first: `ssh ai-sandbox-03 'timeout 4 bash -c "echo > /dev/tcp/<address>/<port>" && echo open'`.
+- To fix one endpoint for all users without the open setting, use the upstream `RAKAZO_LOCAL_MODELS` and `RAKAZO_LOCAL_MODELS_URL` instead. They are not configured here.
+
 ## Egress
 
 Bot computers start in restricted mode. They reach the public internet. They cannot reach the guest, the LAN, `100.64.0.0/10` or metadata addresses. They use the public resolvers in `rakazo_computer_dns`.

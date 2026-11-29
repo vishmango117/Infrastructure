@@ -12,6 +12,9 @@ rakazo_lan_address: ""
 rakazo_tailnet_name: ""
 # Public sign-up stays off. Create accounts with bootstrap-owner (docs/rakazo.md). An allowlist needs SMTP.
 rakazo_signups_enabled: false
+# true lets every user add model endpoints on private addresses. Anyone who can register can then
+# make the API connect to LAN addresses. Keep false unless registration is closed or you accept that.
+rakazo_allow_private_endpoints: false
 # Bot computers reach the public internet but not the host, the LAN or metadata addresses.
 # true removes the host ruleset and lets bots reach the LAN. Deliberate; see docs/rakazo.md.
 rakazo_open_egress: false
