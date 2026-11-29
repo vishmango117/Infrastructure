@@ -34,3 +34,13 @@ baseline_ufw_rules:
     rule: allow
     from_ip: "100.64.0.0/10"
     comment: "ssh (tailnet)"
+  - port: "7297"
+    proto: tcp
+    rule: allow
+    from_ip: "198.51.100.0/24"
+    comment: "opencode server (LAN)"
+  - port: "7297"
+    proto: tcp
+    rule: allow
+    from_ip: "100.64.0.0/10"
+    comment: "opencode server (tailnet)"
