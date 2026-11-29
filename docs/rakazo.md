@@ -64,9 +64,12 @@ The LAN origin uses plain HTTP, and a browser cannot sign in there. Rakazo sets 
 
 ## Sign-up
 
-Public sign-up is off (`rakazo_signups_enabled: false`). Do not set `rakazo_signup_allowlist`: a nonempty list makes Rakazo require email delivery (SMTP), and sign-up fails with "Registration requires email delivery".
+Sign-up is controlled by `rakazo_signups_enabled` in `host_vars/ai_sandbox_03.yml`. The role default is `false`. On `ai-sandbox-03` it is `true` with an empty allowlist, so anyone who can reach the tailnet address or the LAN address can create an account on the **Sign up** page. Run the playbook after you change it.
 
-Create the owner on the guest with the upstream bootstrap command. The password stays in your shell and never enters a file:
+- Registration needs no email. Do not set `rakazo_signup_allowlist`: a nonempty list makes Rakazo require email delivery (SMTP), and sign-up fails with "Registration requires email delivery". To limit who can register, configure SMTP first (`SMTP_URL`, `EMAIL_FROM`), then set an allowlist.
+- Every account can run bot computers with a shell and a browser on this guest. The computers run in containers with restricted egress, but the supervisor holds the Docker socket. Open registration is acceptable only because the guest is reachable from the LAN and the tailnet only and holds no production data.
+- To close registration, set `rakazo_signups_enabled: false` and run the playbook. The page then says "Registration is closed". Existing accounts keep working.
+- To make an account without open registration, close sign-up and use the private owner setup:
 ```sh
 ssh ai-sandbox-03
 read -r -p "Account email: " OWNER_EMAIL
@@ -76,9 +79,8 @@ cd /srv/services/rakazo
 sudo --preserve-env=OWNER_EMAIL,OWNER_PASSWORD docker compose exec -e OWNER_EMAIL -e OWNER_PASSWORD api node dist/cli/bootstrap-owner.js
 unset OWNER_EMAIL OWNER_PASSWORD
 ```
-- The command makes an ordinary verified account with a personal workspace. It has no server rights.
-- Sign in at the tailnet URL with that email and password. Run the command again for each extra account.
-- To let people register themselves, configure SMTP (`SMTP_URL`, `EMAIL_FROM`) and then set an allowlist. That is not set up.
+- To remove an account: `sudo docker compose exec api node dist/cli/admin.js account delete <email> --confirm` (leave out `--confirm` to preview). This deletes the account and its workspace.
+- Email recovery of a forgotten password does not work without SMTP.
 
 ## Egress
 

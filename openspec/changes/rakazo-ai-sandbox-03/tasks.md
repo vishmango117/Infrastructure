@@ -50,7 +50,7 @@
 - [ ] 6.6 From the bot computer, try to reach a LAN address and the Docker host. Verify both fail and a public site loads.
 - [x] 6.7 Reboot the guest. Verify it rejoins the tailnet, the published service answers on both origins, and the egress drops are present.
 - [ ] 6.8 Raise the image tag variable to the next release, re-run the role, and then lower it again. Verify the database, bot files and audit log are unchanged after each run.
-- [x] 6.9 Set `SIGNUPS_ENABLED=false` and an empty allowlist, re-run the role, and verify the containers run with `SIGNUPS_ENABLED=false`. (Done after the "Registration requires email delivery" error; the owner sign-in is checked in 6.3.)
+- [x] 6.9 Set the registration switch on and off, re-run the role each time, and verify the containers show `SIGNUPS_ENABLED` as set. (Verified off, then on; with it on, a throwaway account registered over the tailnet origin and was deleted.)
 - [ ] 6.10 Run `terraform plan` in every other Stack and `gitleaks` over the repository. Verify no Stack shows a change and no real secret, address or ID appears in a committed file.
 
 ## 7. Documentation

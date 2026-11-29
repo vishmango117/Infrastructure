@@ -62,16 +62,20 @@ The auth URL, web origin, API URL and host SHALL come from the tailnet HTTPS nam
 - **WHEN** a client uses an address that is not a configured origin
 - **THEN** Rakazo refuses the sign-in
 
-### Requirement: Accounts are created privately
-The deployment SHALL keep public sign-up off and SHALL leave the sign-up allowlist empty, because an allowlist needs email delivery that this deployment does not have. The owner account SHALL be created on the guest with the upstream bootstrap command, with the password kept out of every file.
+### Requirement: Registration is a switch and needs no email
+The deployment SHALL control web registration with one variable that defaults to off. The deployment SHALL leave the sign-up allowlist empty, because an allowlist needs email delivery that this deployment does not have. With the switch off, the owner account SHALL be created on the guest with the upstream bootstrap command.
+
+#### Scenario: Registration on
+- **WHEN** the switch is on and a client registers through the web interface at the tailnet origin
+- **THEN** an account is created and can sign in
+
+#### Scenario: Registration off
+- **WHEN** the switch is off and a client tries to register through the web interface
+- **THEN** registration is refused and existing accounts still sign in
 
 #### Scenario: Owner is created privately
 - **WHEN** the operator runs the bootstrap command with an email and a password of at least 16 characters
 - **THEN** a verified account with a personal workspace exists and can sign in at the tailnet origin
-
-#### Scenario: Public sign-up is refused
-- **WHEN** a client tries to register through the web interface
-- **THEN** registration is refused
 
 #### Scenario: Sign-up grants no host rights
 - **WHEN** the owner account is created
