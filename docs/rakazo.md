@@ -45,6 +45,8 @@ Origins:
 
 Docker-published ports bypass `ufw`. The LAN address bind is the control. The `ufw` rule for 5173 is a second layer.
 
+`host_vars` also allows the tailnet range `100.64.0.0/10` on ports 22 and 5173 (see `host_vars/ai_sandbox_03.example.yml`). The HTTPS name reaches Rakazo through `tailscale serve`, which connects to the LAN address from the guest itself.
+
 The LAN origin uses plain HTTP. Use it for testing. Use the tailnet origin for anything sensitive. If the session does not persist over the LAN origin, swap the two origins as `design.md` decision 8 says.
 
 ## Verify

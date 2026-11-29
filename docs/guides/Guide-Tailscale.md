@@ -14,7 +14,7 @@ Guests `ai-sandbox-03` and `bastion-01`. Role: `tailscale`. Other guests joined 
 2. Run: `ansible-playbook playbooks/site.yml --limit bastion_01,ai_sandbox_03 --tags tailscale -e @<vars-file> -e tailscale_serve_target=`.
 3. Delete the vars file. A second run needs no key: a guest that is already on the tailnet skips the join.
 4. Test: `tailscale ping <tailnet-ip>`, then `ssh -i ~/.ssh/HomeServer/<role> administrator@<guest>.<tailnet>.ts.net`.
-- The guest's `ufw` does not block tailnet SSH. Tailscale accepts its own interface traffic first.
+- Tailscale accepts traffic on its own interface before `ufw` does. Do not rely on that. Add explicit rules in `host_vars/<host>.yml` for the tailnet range `100.64.0.0/10`: port 22 on every guest, and port 5173 on `ai-sandbox-03`.
 - A shell history file keeps a typed `export TS_AUTH_KEY=...` in plain text. Remove that line and expire the key in the admin console when you finish.
 
 ## Set up once

@@ -23,4 +23,14 @@ baseline_ufw_rules:
     proto: tcp
     rule: allow
     from_ip: "198.51.100.0/24"
-    comment: "Rakazo web (LAN only)"
+    comment: "Rakazo web (LAN)"
+  - port: "5173"
+    proto: tcp
+    rule: allow
+    from_ip: "100.64.0.0/10" # Tailscale addresses
+    comment: "Rakazo web (tailnet)"
+  - port: "22"
+    proto: tcp
+    rule: allow
+    from_ip: "100.64.0.0/10"
+    comment: "ssh (tailnet)"
