@@ -12,6 +12,10 @@ rakazo_image_tag: v0.16.0
 # Set false after the owner account exists, then run the role again.
 rakazo_signups_enabled: false
 
+# Host folders mounted into every bot computer (read-write because of :rw).
+rakazo_computer_mounts:
+  - "/home/administrator/Projects:/mnt/projects:rw"
+
 tailscale_hostname: ai-sandbox-03
 # tailscale serve publishes this over tailnet HTTPS. The port matches rakazo_web_port.
 tailscale_serve_target: "http://{{ rakazo_lan_address }}:5173"

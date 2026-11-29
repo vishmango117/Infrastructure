@@ -95,11 +95,12 @@ Rakazo refuses a model endpoint on a private address (LAN, loopback, `.local`) w
 
 ## Shared folder for bots
 
-`rakazo_computer_mounts` in `host_vars/ai_sandbox_03.yml` mounts host folders into every bot computer. On `ai-sandbox-03` it mounts `/home/administrator/Projects` at `/mnt/projects` inside each computer, read-only. The role default is an empty list.
+`rakazo_computer_mounts` in `host_vars/ai_sandbox_03.yml` mounts host folders into every bot computer. On `ai-sandbox-03` it mounts `/home/administrator/Projects` at `/mnt/projects` inside each computer, **read-write**, so bots can run project builds there. The role default is an empty list.
 
 - The format is `source:target`, or `source:target:rw` for write access. Targets must sit below `/mnt`, `/media` or `/srv`. Paths must be absolute.
 - The setting is deployment-wide. Every bot in every Space sees every mount, and with `rw` any bot can change or delete what other bots read. With open registration, every registered user's bots can read this folder. Close registration, or keep secrets out of the folder.
-- Read-only is the default here. To let bots edit the projects, add `:rw` and check that the folder is writable for the bot user (the folder is mode 775, owned by `administrator`).
+- Read-only is the safer start: drop `:rw` from the entry. Read-write is set here. The bot user is uid 1000, the same as `administrator`, so it can write the folder and files it creates belong to `administrator`. The computer image has `git`, `node` and `python3`. Install any other build tool inside the computer.
+- A bot with write access can change or delete any project in the folder. Keep a copy (a git remote) of anything you need.
 - A computer that already exists keeps its old mounts. Restart or recreate the computer to get the new mount.
 - Check on the guest: `sudo docker compose -f /srv/services/rakazo/compose.yml exec supervisor sh -c 'echo $SANDBOX_COMPUTER_MOUNTS'`.
 
