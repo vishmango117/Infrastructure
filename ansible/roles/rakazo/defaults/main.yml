@@ -15,6 +15,9 @@ rakazo_signups_enabled: false
 # true lets every user add model endpoints on private addresses. Anyone who can register can then
 # make the API connect to LAN addresses. Keep false unless registration is closed or you accept that.
 rakazo_allow_private_endpoints: false
+# Host folders for every bot computer in every Space, for example ['/srv/docs:/mnt/docs'] (read-only)
+# or ['/srv/docs:/mnt/docs:rw']. Targets sit below /mnt, /media or /srv. Every user's bots see them.
+rakazo_computer_mounts: []
 # Bot computers reach the public internet but not the host, the LAN or metadata addresses.
 # true removes the host ruleset and lets bots reach the LAN. Deliberate; see docs/rakazo.md.
 rakazo_open_egress: false

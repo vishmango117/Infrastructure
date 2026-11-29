@@ -93,6 +93,16 @@ Rakazo refuses a model endpoint on a private address (LAN, loopback, `.local`) w
 - Check from the guest first: `ssh ai-sandbox-03 'timeout 4 bash -c "echo > /dev/tcp/<address>/<port>" && echo open'`.
 - To fix one endpoint for all users without the open setting, use the upstream `RAKAZO_LOCAL_MODELS` and `RAKAZO_LOCAL_MODELS_URL` instead. They are not configured here.
 
+## Shared folder for bots
+
+`rakazo_computer_mounts` in `host_vars/ai_sandbox_03.yml` mounts host folders into every bot computer. On `ai-sandbox-03` it mounts `/home/administrator/Projects` at `/mnt/projects` inside each computer, read-only. The role default is an empty list.
+
+- The format is `source:target`, or `source:target:rw` for write access. Targets must sit below `/mnt`, `/media` or `/srv`. Paths must be absolute.
+- The setting is deployment-wide. Every bot in every Space sees every mount, and with `rw` any bot can change or delete what other bots read. With open registration, every registered user's bots can read this folder. Close registration, or keep secrets out of the folder.
+- Read-only is the default here. To let bots edit the projects, add `:rw` and check that the folder is writable for the bot user (the folder is mode 775, owned by `administrator`).
+- A computer that already exists keeps its old mounts. Restart or recreate the computer to get the new mount.
+- Check on the guest: `sudo docker compose -f /srv/services/rakazo/compose.yml exec supervisor sh -c 'echo $SANDBOX_COMPUTER_MOUNTS'`.
+
 ## Egress
 
 Bot computers start in restricted mode. They reach the public internet. They cannot reach the guest, the LAN, `100.64.0.0/10` or metadata addresses. They use the public resolvers in `rakazo_computer_dns`.
