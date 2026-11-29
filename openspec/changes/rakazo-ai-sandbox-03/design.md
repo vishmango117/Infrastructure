@@ -80,7 +80,7 @@ Build on the new guest (nothing to lose). Apply the Stack, run the playbook twic
 - **[Docker bypasses `ufw` for published ports]** → Bind a specific LAN address, never `0.0.0.0`. Task 6.1 lists sockets and scans from a second host.
 - **[Supervisor holds the Docker socket and bots run agent code]** → A dedicated disposable guest, restricted bot egress, sign-up allowlist, no public path. A bot escape owns this guest only. Do not put production data or credentials on it.
 - **[Plain HTTP on the LAN origin]** → Sign-in traffic is readable by any LAN host that can sniff the segment. Accepted for a test guest. Use the tailnet HTTPS origin for anything sensitive. Never reuse a real password.
-- **[Cookies may not persist over the HTTP LAN origin]** → Task 6.4 tests it. Fallback in decision 8.
+- **[Cookies do not persist over the HTTP LAN origin]** → Confirmed after deployment: the session cookie is `Secure`, so a browser drops it on plain HTTP and the interface hangs after sign-in. Use the tailnet HTTPS address from the LAN too. The decision 8 fallback does not help, because the LAN has no HTTPS.
 - **[Tailnet HTTPS needs an admin console setting]** → The role fails with a message that names the setting. The owner enables MagicDNS and HTTPS certificates once.
 - **[`ENCRYPTION_KEY` loss makes stored credentials unreadable]** → The key lives in `private.yml`, which the owner backs up with the other private inputs. The role never regenerates it.
 - **[Auth key reuse or leak]** → Use a single-use auth key. The role does not read it once the guest is joined. The key is `no_log` in tasks.
