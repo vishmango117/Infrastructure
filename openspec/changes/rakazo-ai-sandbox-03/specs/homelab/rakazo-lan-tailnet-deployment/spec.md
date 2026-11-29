@@ -62,15 +62,15 @@ The auth URL, web origin, API URL and host SHALL come from the tailnet HTTPS nam
 - **WHEN** a client uses an address that is not a configured origin
 - **THEN** Rakazo refuses the sign-in
 
-### Requirement: Sign-up is limited
-The deployment SHALL accept sign-up only from an allowlist of addresses supplied in gitignored variables. After the owner account exists, the deployment SHALL allow sign-up to be switched off by one variable.
+### Requirement: Accounts are created privately
+The deployment SHALL keep public sign-up off and SHALL leave the sign-up allowlist empty, because an allowlist needs email delivery that this deployment does not have. The owner account SHALL be created on the guest with the upstream bootstrap command, with the password kept out of every file.
 
-#### Scenario: Allowlisted owner registers
-- **WHEN** an allowlisted address registers on a fresh deployment
-- **THEN** that account becomes the deployment owner
+#### Scenario: Owner is created privately
+- **WHEN** the operator runs the bootstrap command with an email and a password of at least 16 characters
+- **THEN** a verified account with a personal workspace exists and can sign in at the tailnet origin
 
-#### Scenario: Other address is refused
-- **WHEN** an address outside the allowlist tries to register
+#### Scenario: Public sign-up is refused
+- **WHEN** a client tries to register through the web interface
 - **THEN** registration is refused
 
 #### Scenario: Sign-up grants no host rights

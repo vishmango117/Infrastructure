@@ -44,13 +44,13 @@
 
 - [x] 6.1 List the guest's listening sockets and scan it from a second LAN host. Verify port 5173 is bound to the LAN address only, only SSH and 5173 answer, and the API, database and supervisor ports do not.
 - [ ] 6.2 With `ufw` enabled, connect to the guest over SSH and open the tailnet HTTPS name from a tailnet device that is not on the LAN (for example a phone on mobile data). Verify both work. If either fails, add the `before.rules` entry in the `tailscale` role and re-run.
-- [ ] 6.3 Register the owner account over the tailnet origin from an allowlisted address, then attempt to register a second address outside the allowlist. Verify the first becomes owner and the second is refused.
+- [ ] 6.3 Create the owner account on the guest with the bootstrap command (docs/rakazo.md), then try to register a second address in the web interface. Verify the owner signs in at the tailnet origin and the web registration is refused.
 - [ ] 6.4 Sign in over the LAN origin from a LAN device. Verify there is no `INVALID_ORIGIN` error and the session persists after a page reload. If the session does not persist, swap the canonical and extra origins as decision 8 in `design.md` describes and re-verify.
 - [ ] 6.5 Connect a model provider in the Rakazo interface, create one bot and open its computer. Verify the screen is not blank on both origins and the bot answers a prompt.
 - [ ] 6.6 From the bot computer, try to reach a LAN address and the Docker host. Verify both fail and a public site loads.
 - [x] 6.7 Reboot the guest. Verify it rejoins the tailnet, the published service answers on both origins, and the egress drops are present.
 - [ ] 6.8 Raise the image tag variable to the next release, re-run the role, and then lower it again. Verify the database, bot files and audit log are unchanged after each run.
-- [ ] 6.9 Set `SIGNUPS_ENABLED=false`, re-run the role, and verify new registration is refused and the owner can still sign in.
+- [x] 6.9 Set `SIGNUPS_ENABLED=false` and an empty allowlist, re-run the role, and verify the containers run with `SIGNUPS_ENABLED=false`. (Done after the "Registration requires email delivery" error; the owner sign-in is checked in 6.3.)
 - [ ] 6.10 Run `terraform plan` in every other Stack and `gitleaks` over the repository. Verify no Stack shows a change and no real secret, address or ID appears in a committed file.
 
 ## 7. Documentation

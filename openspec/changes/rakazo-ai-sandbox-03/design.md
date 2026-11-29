@@ -66,7 +66,7 @@ The new `tailscale` role adds the vendor repository, installs the package, runs 
 **10. Restricted bot egress stays on, installed after Docker and before the first bot.**
 Order in `site.yml`: Baseline, Docker, Tailscale, Rakazo. Inside the role: engine assertion, secrets guard, egress ruleset, Compose project. The ruleset comes from the upstream `restrict-computer-egress.sh` at the same pinned ref as the Compose file. A read-only check confirms the rules, and the role re-applies them if a reload flushed them. Bots reach the public internet and cannot reach the LAN, the Docker host or metadata addresses. Alternative: open egress so bots can reach LAN services. Rejected as default: the owner can opt in with a variable, and the role then records that the ruleset is removed.
 
-**11. Sign-up is an allowlist.**
+**11. Public sign-up is off; accounts are created with the bootstrap command.** (Amended after deployment: an allowlist needs email delivery, and sign-up failed with "Registration requires email delivery".)
 `SIGNUPS_ENABLED=true` and `SIGNUP_ALLOWLIST` from a gitignored variable until the owner account exists. The runbook then sets `SIGNUPS_ENABLED=false` and re-runs the role. Alternative: leave sign-up open on the LAN. Rejected: any LAN device could create an account that drives a shell and a browser.
 
 **12. Model provider is configured in the Rakazo interface.**

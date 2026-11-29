@@ -55,7 +55,7 @@ rakazo_encryption_key: "replace-me"
 rakazo_screen_proxy_secret: "replace-me"
 rakazo_sandbox_supervisor_token: "replace-me"
 # Addresses allowed to register while sign-up is on (comma-separated).
-rakazo_signup_allowlist: "owner@example.invalid"
+rakazo_signup_allowlist: "" # leave empty: a nonempty list needs SMTP email delivery
 
 # Tailscale single-use auth key (admin console > Settings > Keys). Used only on first join.
 tailscale_auth_key: "replace-me"

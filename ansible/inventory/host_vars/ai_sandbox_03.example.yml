@@ -10,7 +10,7 @@ rakazo_tailnet_name: "ai-sandbox-03.example-tailnet.ts.net"
 rakazo_upstream_ref: v0.16.0
 rakazo_image_tag: v0.16.0
 # Set false after the owner account exists, then run the role again.
-rakazo_signups_enabled: true
+rakazo_signups_enabled: false
 
 tailscale_hostname: ai-sandbox-03
 # tailscale serve publishes this over tailnet HTTPS. The port matches rakazo_web_port.

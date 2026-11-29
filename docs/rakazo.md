@@ -62,10 +62,21 @@ The LAN origin uses plain HTTP. Use it for testing. Use the tailnet origin for a
 
 ## Sign-up
 
-Only the addresses in `rakazo_signup_allowlist` can register. After the owner registers:
+Public sign-up is off (`rakazo_signups_enabled: false`). Do not set `rakazo_signup_allowlist`: a nonempty list makes Rakazo require email delivery (SMTP), and sign-up fails with "Registration requires email delivery".
 
-1. Set `rakazo_signups_enabled: false` in `host_vars/ai_sandbox_03.yml`.
-2. Run the playbook again.
+Create the owner on the guest with the upstream bootstrap command. The password stays in your shell and never enters a file:
+```sh
+ssh ai-sandbox-03
+read -r -p "Account email: " OWNER_EMAIL
+read -r -s -p "Account password (at least 16 characters): " OWNER_PASSWORD
+export OWNER_EMAIL OWNER_PASSWORD
+cd /srv/services/rakazo
+sudo --preserve-env=OWNER_EMAIL,OWNER_PASSWORD docker compose exec -e OWNER_EMAIL -e OWNER_PASSWORD api node dist/cli/bootstrap-owner.js
+unset OWNER_EMAIL OWNER_PASSWORD
+```
+- The command makes an ordinary verified account with a personal workspace. It has no server rights.
+- Sign in at the tailnet URL with that email and password. Run the command again for each extra account.
+- To let people register themselves, configure SMTP (`SMTP_URL`, `EMAIL_FROM`) and then set an allowlist. That is not set up.
 
 ## Egress
 

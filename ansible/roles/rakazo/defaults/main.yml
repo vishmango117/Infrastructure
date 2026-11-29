@@ -10,8 +10,8 @@ rakazo_web_port: 5173
 # Required, set per host in host_vars: the LAN address to publish on and the tailnet HTTPS name.
 rakazo_lan_address: ""
 rakazo_tailnet_name: ""
-# Sign-up is allowlist-only while the guest is a test system. Set false after the owner registers.
-rakazo_signups_enabled: true
+# Public sign-up stays off. Create accounts with bootstrap-owner (docs/rakazo.md). An allowlist needs SMTP.
+rakazo_signups_enabled: false
 # Bot computers reach the public internet but not the host, the LAN or metadata addresses.
 # true removes the host ruleset and lets bots reach the LAN. Deliberate; see docs/rakazo.md.
 rakazo_open_egress: false
