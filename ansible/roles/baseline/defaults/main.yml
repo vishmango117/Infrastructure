@@ -25,5 +25,7 @@ baseline_fail2ban_maxretry: 5
 baseline_fail2ban_findtime: 10m
 baseline_fail2ban_bantime: 1h
 
+# limit rate-limits new SSH connections (6 in 30s are rejected); allow does not.
+baseline_ssh_rule: limit
 # Source CIDR for the SSH rule; 'any' keeps the existing estate behaviour.
 baseline_ssh_from: any

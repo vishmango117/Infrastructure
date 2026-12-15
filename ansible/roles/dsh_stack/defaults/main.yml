@@ -22,3 +22,8 @@ dsh_compose_files:
 
 # LAN CIDR allowed to reach the published SSO ports. The group sets the real value.
 dsh_lan_cidr: "198.51.100.0/24"
+# Source networks allowed to reach the published SSO ports through the host.
+# The tailnet range is included so tailnet clients reach DSH by its shared name.
+dsh_route_sources:
+  - "{{ dsh_lan_cidr }}"
+  - "100.64.0.0/10"

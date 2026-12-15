@@ -69,7 +69,11 @@
 
 - name: Reconcile AdGuard rewrites through the API
   ansible.builtin.command:
-    cmd: python3 /tmp/adguard-reconcile.py /tmp/adguard-records.txt "{{ adguard_api_base }}" "{{ adguard_admin_user }}" "{{ adguard_admin_password }}"
+    cmd: python3 /tmp/adguard-reconcile.py /tmp/adguard-records.txt "{{ adguard_api_base }}" "{{ adguard_lan_ranges | join(',') }}"
+  # Credentials travel in the environment, never in argv, so no run output leaks them.
+  environment:
+    ADGUARD_USER: "{{ adguard_admin_user }}"
+    ADGUARD_PASSWORD: "{{ adguard_admin_password }}"
   register: adguard_records
   changed_when: "'no changes' not in adguard_records.stdout"
 

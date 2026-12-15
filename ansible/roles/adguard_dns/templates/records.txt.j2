@@ -1,6 +1,19 @@
-{% for r in dns_custom_records %}
-{{ r.host }}.{{ adguard_domain }} {{ r.lan_ip }}
+{#- Rendered by Ansible from the DNS masterlist (group_vars/dns/records.yml).
+    Consumed by adguard-reconcile.py. One line per AdGuard object:
+      global <name> <answer>            a global rewrite (/control/rewrite)
+      scoped <shared-name> <lan> <ts>   client-scoped rules (/control/filtering)
+      block <name>                      an NXDOMAIN rule (/control/filtering)
+    A dual-network shared name is never rendered as a global rewrite: a global
+    rewrite would shadow the client-scoped answers. A planned name is never
+    left to upstream: it gets an NXDOMAIN rule so nothing answers it. -#}
+{% for r in dns_custom_records | sort(attribute='host') %}
 {% if r.get('ts_ip') %}
-{{ r.host }}.ts.{{ adguard_domain }} {{ r.ts_ip }}
+scoped {{ r.host }}.{{ adguard_domain }} {{ r.lan_ip }} {{ r.ts_ip }}
+global {{ r.host }}.ts.{{ adguard_domain }} {{ r.ts_ip }}
+{% else %}
+global {{ r.host }}.{{ adguard_domain }} {{ r.lan_ip }}
 {% endif %}
+{% endfor %}
+{% for r in dns_planned_records | sort(attribute='host') %}
+block {{ r.host }}.{{ adguard_domain }}
 {% endfor %}

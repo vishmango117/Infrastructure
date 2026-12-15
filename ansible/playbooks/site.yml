@@ -63,16 +63,18 @@
     - role: hermes_agent
       when: inventory_hostname == 'ai_sandbox_02'
 
-# Tailscale and Rakazo run on the Rakazo test guest only. Order matters: Baseline, Docker, Tailscale, Rakazo.
-# The tailnet name and LAN address Rakazo needs live in host_vars/ai_sandbox_03.yml.
+# Tailscale runs on the Rakazo test guest, the jumpbox, the two DNS resolvers and the
+# media guest. Order matters: Baseline, Docker, then Tailscale. The resolvers must
+# keep their own upstream resolvers (tailscale_accept_dns: false in group_vars/dns),
+# or Split DNS would loop them into MagicDNS.
 # If you join Tailscale by hand first, run Baseline and Docker with --skip-tags tailscale,rakazo.
-- name: Tailscale for the Rakazo host and the jumpbox
-  hosts: ai_sandbox:bastion
+- name: Tailscale for the Rakazo host, the jumpbox, the resolvers and the media guest
+  hosts: ai_sandbox:bastion:dns:coreservices
   become: true
   tags: [tailscale]
   roles:
     - role: tailscale
-      when: inventory_hostname in ['ai_sandbox_03', 'bastion_01']
+      when: inventory_hostname in ['ai_sandbox_03', 'bastion_01', 'dns_01', 'dns_02', 'rocinante_mediaservices']
 
 - name: Rakazo
   hosts: ai_sandbox

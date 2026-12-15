@@ -1,0 +1,33 @@
+---
+# The DNS masterlist. Copy to records.yml (gitignored) and fill in real values.
+#
+# dns_custom_records  the deployed list: reconciled onto BOTH resolvers on every
+#                     playbook run. One edit here plus one run applies everywhere.
+# dns_planned_records the planned list: never served, never resolved. It documents
+#                     names that will go live later. Promote a record by moving it
+#                     into dns_custom_records.
+#
+# Caller-aware answers (see docs/adguard-dns.md):
+#   <host>.<domain>     LAN callers get lan_ip; tailnet callers (100.64.0.0/10)
+#                       get ts_ip when one is set.
+#   <host>.ts.<domain>  every caller gets ts_ip; exists only when ts_ip is set.
+#   No ts_ip            every caller gets lan_ip, on the shared name only.
+#
+# adguard_lan_ranges: the LAN CIDRs that count as LAN callers in the client-scoped
+# rules. A caller outside these ranges and outside 100.64.0.0/10 receives no answer
+# for a dual-network name. Real values live in records.yml; placeholders here.
+adguard_lan_ranges:
+  - 192.0.2.0/24
+  - 198.51.100.0/24
+
+dns_custom_records:
+  - host: example-host
+    target: example target guest or service (free text, shown in the vault note)
+    lan_ip: 192.0.2.10
+    ts_ip: 100.64.0.10 # optional; omit for LAN-only records
+
+dns_planned_records:
+  - host: example-planned
+    target: a name that is not live yet; never served until promoted
+    lan_ip: "" # may stay empty until the guest exists
+    ts_ip: ""

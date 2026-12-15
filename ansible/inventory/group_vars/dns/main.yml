@@ -3,6 +3,10 @@ compose_services_projects:
   - routing_dns
 compose_services_data_dirs:
   - routing_dns/adguard
+# The resolvers never accept the tailnet's DNS settings: with Split DNS they would
+# loop into MagicDNS. The tailscale role defaults to false; restated so nobody flips
+# it by accident.
+tailscale_accept_dns: false
 baseline_ufw_rules:
   - {port: "53", proto: tcp, comment: dns}
   - {port: "53", proto: udp, comment: dns}

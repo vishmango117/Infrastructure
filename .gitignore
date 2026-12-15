@@ -20,6 +20,8 @@ secrets/
 vault-password-file
 **/group_vars/**/private.yml
 !**/group_vars/**/private.example.yml
+**/group_vars/**/records.yml
+!**/group_vars/**/records.example.yml
 
 # Terraform
 **/.terraform/*

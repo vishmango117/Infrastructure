@@ -2,3 +2,8 @@
 # Free port 53 on the host for the resolver container by turning off the
 # systemd-resolved stub listener.
 dns_host_disable_stub_listener: true
+# Turn off Docker's userland proxy so kernel NAT delivers published ports with the caller's real
+# source address. With the proxy on, queries that arrive over tailscale0 reach AdGuard Home from
+# the Docker bridge address, and the caller-aware (LAN versus tailnet) answers cannot match.
+# Applying this restarts Docker: run it on one resolver at a time (--limit), never on both at once.
+dns_host_docker_keep_source_ip: true

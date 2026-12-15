@@ -136,14 +136,14 @@
     daemon_reload: true
   when: dsh_unit.changed
 
-- name: Allow LAN clients to reach the published SSO ports through the host
+- name: Allow LAN and tailnet clients to reach the published SSO ports through the host
   community.general.ufw:
     rule: allow
     route: true
     proto: tcp
-    from_ip: "{{ dsh_lan_cidr }}"
-    port: "{{ item }}"
-  loop: ["4180", "8080"]
+    from_ip: "{{ item[0] }}"
+    port: "{{ item[1] }}"
+  loop: "{{ dsh_route_sources | product(['4180', '8080']) | list }}"
 
 - name: Allow the Podman bridged network to reach the internet through the host
   community.general.ufw:

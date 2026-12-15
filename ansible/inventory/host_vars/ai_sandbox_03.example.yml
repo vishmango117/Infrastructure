@@ -22,6 +22,8 @@ tailscale_serve_target: "http://{{ rakazo_lan_address }}:5173"
 
 # SSH is scoped by the group's baseline_ssh_from. Over the tailnet it relies on Tailscale's own
 # firewall rules (checked in docs/rakazo.md, Verify).
+# Plain allow for LAN SSH: the default limit rule rejects bursts of new connections.
+baseline_ssh_rule: allow
 baseline_ufw_rules:
   - port: "5173"
     proto: tcp

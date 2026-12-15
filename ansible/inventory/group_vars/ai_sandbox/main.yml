@@ -11,6 +11,10 @@ dsh_lmstudio_models: ""
 baseline_ufw_rules:
   - {port: "8443", proto: tcp, comment: "dsh sso", from_ip: "{{ ai_sandbox_lan_cidr }}"}
   - {port: "18081", proto: tcp, comment: keycloak, from_ip: "{{ ai_sandbox_lan_cidr }}"}
+  # Tailnet clients reach the SSO entry and Keycloak by their shared DNS names.
+  # SSH stays scoped to the LAN: only published service ports open to the tailnet.
+  - {port: "8443", proto: tcp, comment: "dsh sso tailnet", from_ip: "100.64.0.0/10"}
+  - {port: "18081", proto: tcp, comment: "keycloak tailnet", from_ip: "100.64.0.0/10"}
   # The Podman networks resolve service names through aardvark on the bridge gateway.
   - {port: "53", proto: udp, from_ip: "198.18.0.0/15", comment: "podman DNS"}
   - {port: "53", proto: tcp, from_ip: "198.18.0.0/15", comment: "podman DNS"}

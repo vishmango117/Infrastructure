@@ -9,3 +9,6 @@ adguard_admin_user: ""
 adguard_admin_password: ""
 adguard_admin_password_hash: ""
 adguard_upstream_dns: []
+# LAN CIDRs whose clients receive the LAN address for dual-network records.
+# The real ranges live in the gitignored group_vars/dns/records.yml.
+adguard_lan_ranges: []

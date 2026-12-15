@@ -61,11 +61,23 @@
 # Rules are added before the firewall is enabled so SSH is never cut off.
 - name: Allow SSH through the host firewall
   community.general.ufw:
+    rule: "{{ baseline_ssh_rule }}"
+    port: "{{ baseline_ssh_port }}"
+    proto: tcp
+    from_ip: "{{ baseline_ssh_from }}"
+    comment: "{{ 'ssh' if baseline_ssh_from == 'any' else 'ssh-scoped' }}"
+
+# Switching from limit to allow leaves the old limit rule in place, so remove it.
+- name: Remove the rate-limited SSH rule when plain allow is chosen
+  community.general.ufw:
+    delete: true
     rule: limit
     port: "{{ baseline_ssh_port }}"
     proto: tcp
     from_ip: "{{ baseline_ssh_from }}"
     comment: "{{ 'ssh' if baseline_ssh_from == 'any' else 'ssh-scoped' }}"
+  when: baseline_ssh_rule != 'limit'
+  failed_when: false
 
 # The module matches on port and comment, so a scoped rule with the old comment is
 # considered present. Remove the unrestricted rule once a source range is configured.

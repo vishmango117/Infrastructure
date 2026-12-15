@@ -43,3 +43,23 @@
     state: link
     force: true
   when: dns_host_disable_stub_listener
+
+# Keep the caller's real source address for published ports (see defaults). The existing daemon
+# config is merged, never replaced, and a copy of the old file is kept next to it.
+- name: Read the Docker daemon config
+  ansible.builtin.slurp:
+    src: /etc/docker/daemon.json
+  register: dns_host_daemon_json
+  failed_when: false
+  when: dns_host_docker_keep_source_ip
+
+- name: Docker keeps the caller's source address for published ports
+  ansible.builtin.copy:
+    dest: /etc/docker/daemon.json
+    content: "{{ (((dns_host_daemon_json.content | default('e30=') | b64decode) or '{}') | from_json) | combine({'userland-proxy': false}) | to_nice_json }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+    backup: true
+  when: dns_host_docker_keep_source_ip
+  notify: Restart Docker
