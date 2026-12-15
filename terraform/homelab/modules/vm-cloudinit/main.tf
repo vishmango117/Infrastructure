@@ -66,6 +66,15 @@ resource "proxmox_virtual_environment_vm" "this" {
     firewall    = var.nic_firewall
   }
 
+  # USB passthrough by mapping name. The mapping is created once by root in Datacenter > Resource Mappings.
+  dynamic "usb" {
+    for_each = var.usb_mappings
+    content {
+      mapping = usb.value
+      usb3    = true
+    }
+  }
+
   serial_device {}
 
   vga {

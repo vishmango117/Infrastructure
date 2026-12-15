@@ -1,0 +1,244 @@
+---
+- name: Require the drive UUID
+  ansible.builtin.assert:
+    that: pbs_disk_uuid | length > 0 and pbs_disk_uuid != 'replace-me'
+    fail_msg: "Set pbs_disk_uuid in the gitignored group_vars/pbs/private.yml (run `blkid` on the guest to read it)."
+    quiet: true
+  when: not ansible_check_mode
+
+# ---- Repository and package ----
+- name: Remove the enterprise repository if it is present
+  ansible.builtin.file:
+    path: /etc/apt/sources.list.d/pbs-enterprise.sources
+    state: absent
+
+- name: Add the Proxmox Backup Server no-subscription repository
+  ansible.builtin.deb822_repository:
+    name: pbs-no-subscription
+    types: deb
+    uris: "{{ pbs_repo_uri }}"
+    suites: "{{ pbs_apt_suite }}"
+    components: "{{ pbs_repo_component }}"
+    signed_by: "{{ pbs_repo_key_url }}"
+    state: present
+    enabled: true
+
+- name: Install Proxmox Backup Server
+  ansible.builtin.apt:
+    name: proxmox-backup-server
+    state: present
+    update_cache: true
+  # In check mode on a blank guest the repository has not been added yet.
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: PBS services are enabled and running
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop: [proxmox-backup, proxmox-backup-proxy]
+  ignore_errors: "{{ ansible_check_mode }}"
+
+# ---- Drive ----
+- name: Look for the external drive by UUID
+  ansible.builtin.stat:
+    path: "/dev/disk/by-uuid/{{ pbs_disk_uuid }}"
+  register: pbs_disk_device
+  when: pbs_disk_uuid | length > 0
+
+- name: Stop with a clear message when the drive is not attached to the guest
+  ansible.builtin.assert:
+    that: pbs_disk_device.stat.exists | default(false)
+    fail_msg: >-
+      The drive with UUID {{ pbs_disk_uuid }} is not visible in the guest. Check the USB mapping on the VM
+      (`qm config <vmid>` on the node shows the usb line) and that the drive is plugged into that node.
+    quiet: true
+  when: not ansible_check_mode
+
+- name: Read the filesystem type
+  ansible.builtin.command: "blkid -s TYPE -o value /dev/disk/by-uuid/{{ pbs_disk_uuid }}"
+  register: pbs_fs_type
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: pbs_disk_uuid | length > 0
+
+- name: Refuse a filesystem PBS cannot use
+  ansible.builtin.assert:
+    that: (pbs_fs_type.stdout | default('') | trim) in pbs_allowed_fs_types
+    fail_msg: >-
+      The drive has filesystem '{{ pbs_fs_type.stdout | default('') | trim }}'. PBS needs one of {{ pbs_allowed_fs_types }}.
+      This role never formats a disk. Copy the data off, format by hand, or use a second partition.
+    quiet: true
+  when: not ansible_check_mode and pbs_disk_uuid | length > 0
+
+- name: Mount the drive by UUID
+  ansible.posix.mount:
+    path: "{{ pbs_mount_point }}"
+    src: "UUID={{ pbs_disk_uuid }}"
+    fstype: "{{ pbs_fs_type.stdout | default('ext4') | trim }}"
+    # nofail keeps the guest booting when the drive is missing; PBS then reports the datastore as offline.
+    opts: defaults,nofail,noatime,x-systemd.device-timeout=30
+    state: mounted
+  when: pbs_disk_uuid | length > 0 and not ansible_check_mode
+
+- name: Datastore directory is owned by the backup user
+  ansible.builtin.file:
+    path: "{{ pbs_datastore_path }}"
+    state: directory
+    owner: backup
+    group: backup
+    mode: "0750"
+  when: not ansible_check_mode
+
+# ---- Datastore, retention and checks ----
+- name: Look for an existing PBS datastore on the drive
+  ansible.builtin.stat:
+    path: "{{ pbs_datastore_path }}/.chunks"
+  register: pbs_existing_chunks
+
+- name: Read the configured datastores
+  ansible.builtin.command: proxmox-backup-manager datastore list --output-format json
+  register: pbs_datastores
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Build the datastore create command
+  ansible.builtin.set_fact:
+    pbs_datastore_create_argv: >-
+      {{ ['proxmox-backup-manager', 'datastore', 'create', pbs_datastore_name, pbs_datastore_path,
+          '--gc-schedule', pbs_gc_schedule]
+         + (['--reuse-datastore', 'true'] if pbs_existing_chunks.stat.exists else []) }}
+
+- name: Create or re-use the datastore
+  ansible.builtin.command:
+    argv: "{{ pbs_datastore_create_argv }}"
+  changed_when: true
+  when:
+    - not ansible_check_mode
+    - pbs_datastore_name not in ((pbs_datastores.stdout | default('[]', true) | from_json) | map(attribute='name') | list)
+
+- name: Read the prune jobs
+  ansible.builtin.command: proxmox-backup-manager prune-job list --output-format json
+  register: pbs_prune_jobs
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Create the prune job
+  ansible.builtin.command:
+    argv:
+      - proxmox-backup-manager
+      - prune-job
+      - create
+      - "prune-{{ pbs_datastore_name }}"
+      - --store
+      - "{{ pbs_datastore_name }}"
+      - --schedule
+      - "{{ pbs_prune_schedule }}"
+      - --keep-daily
+      - "{{ pbs_keep_daily }}"
+      - --keep-weekly
+      - "{{ pbs_keep_weekly }}"
+      - --keep-monthly
+      - "{{ pbs_keep_monthly }}"
+      - --keep-yearly
+      - "{{ pbs_keep_yearly }}"
+  changed_when: true
+  when:
+    - not ansible_check_mode
+    - ("prune-" ~ pbs_datastore_name) not in ((pbs_prune_jobs.stdout | default('[]', true) | from_json) | map(attribute='id') | list)
+
+- name: Read the verify jobs
+  ansible.builtin.command: proxmox-backup-manager verify-job list --output-format json
+  register: pbs_verify_jobs
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Create the verify job
+  ansible.builtin.command:
+    argv:
+      - proxmox-backup-manager
+      - verify-job
+      - create
+      - "verify-{{ pbs_datastore_name }}"
+      - --store
+      - "{{ pbs_datastore_name }}"
+      - --schedule
+      - "{{ pbs_verify_schedule }}"
+      - --ignore-verified
+      - "true"
+      - --outdated-after
+      - "{{ pbs_verify_outdated_after_days }}"
+  changed_when: true
+  when:
+    - not ansible_check_mode
+    - ("verify-" ~ pbs_datastore_name) not in ((pbs_verify_jobs.stdout | default('[]', true) | from_json) | map(attribute='id') | list)
+
+# ---- Account for Proxmox VE ----
+- name: Read the PBS users
+  ansible.builtin.command: proxmox-backup-manager user list --output-format json
+  register: pbs_users
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Create the backup user without a password
+  ansible.builtin.command:
+    argv: [proxmox-backup-manager, user, create, "{{ pbs_pve_user }}", --comment, "Proxmox VE backups"]
+  changed_when: true
+  when:
+    - not ansible_check_mode
+    - pbs_pve_user not in ((pbs_users.stdout | default('[]', true) | from_json) | map(attribute='userid') | list)
+
+- name: Read the tokens of the backup user
+  ansible.builtin.command: "proxmox-backup-manager user list-tokens {{ pbs_pve_user }} --output-format json"
+  register: pbs_tokens
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Generate the API token once
+  ansible.builtin.command:
+    # generate-token has no --output-format option (checked against PBS 4.2). It prints the token id and secret as text.
+    argv: [proxmox-backup-manager, user, generate-token, "{{ pbs_pve_user }}", "{{ pbs_pve_token_name }}"]
+  register: pbs_new_token
+  no_log: true
+  changed_when: true
+  when:
+    - not ansible_check_mode
+    - (pbs_pve_user ~ '!' ~ pbs_pve_token_name) not in ((pbs_tokens.stdout | default('[]', true) | from_json) | map(attribute='tokenid') | list)
+
+# The secret is shown only at creation. Store it root-only; the operator copies it into the gitignored terraform.tfvars.
+- name: Store the new token secret in a root-only file
+  ansible.builtin.copy:
+    content: "{{ pbs_new_token.stdout }}"
+    dest: "{{ pbs_pve_token_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  when: pbs_new_token is defined and pbs_new_token is changed
+
+- name: Allow the user and its token to back up to the datastore only
+  ansible.builtin.command:
+    argv: [proxmox-backup-manager, acl, update, "/datastore/{{ pbs_datastore_name }}", DatastoreBackup, --auth-id, "{{ item }}"]
+  loop:
+    - "{{ pbs_pve_user }}"
+    - "{{ pbs_pve_user }}!{{ pbs_pve_token_name }}"
+  changed_when: false
+  when: not ansible_check_mode
+
+# ---- Facts the operator needs for the Proxmox VE side ----
+- name: Read the certificate fingerprint
+  ansible.builtin.command: proxmox-backup-manager cert info
+  register: pbs_cert
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Show the fingerprint for the Proxmox VE storage entry
+  ansible.builtin.debug:
+    msg: "{{ pbs_cert.stdout_lines | select('search', 'Fingerprint') | list }}"

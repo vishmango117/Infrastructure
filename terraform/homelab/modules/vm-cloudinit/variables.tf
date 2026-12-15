@@ -130,3 +130,9 @@ variable "description" {
   type        = string
   default     = null
 }
+
+variable "usb_mappings" {
+  description = "Names of Proxmox USB resource mappings to pass through to the guest. Empty adds no USB device."
+  type        = list(string)
+  default     = []
+}

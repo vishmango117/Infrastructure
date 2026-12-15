@@ -1,0 +1,36 @@
+---
+# Role pbs: Proxmox Backup Server on Debian 13 (trixie), datastore on an external drive passed through to the guest.
+# The role never formats a disk. It mounts a filesystem that already exists, by UUID.
+
+# Apt repository. The no-subscription repository is used because the homelab has no PBS subscription.
+pbs_apt_suite: "{{ ansible_facts['distribution_release'] }}"
+pbs_repo_uri: http://download.proxmox.com/debian/pbs
+pbs_repo_component: pbs-no-subscription
+pbs_repo_key_url: "https://enterprise.proxmox.com/debian/proxmox-archive-keyring-{{ pbs_apt_suite }}.gpg"
+
+# Drive. Required: the filesystem UUID of the external drive as the guest sees it (`blkid`).
+# Set it in the gitignored group_vars/pbs/private.yml.
+pbs_disk_uuid: ""
+pbs_mount_point: /mnt/pbs-external
+# PBS needs a POSIX filesystem. NTFS and exFAT are refused.
+pbs_allowed_fs_types: [ext4, xfs]
+
+# Datastore. A new datastore goes in a subdirectory so old files on the drive stay untouched.
+# An existing PBS datastore (a .chunks directory at this path) is re-used, not recreated.
+pbs_datastore_name: external4tb
+pbs_datastore_path: "{{ pbs_mount_point }}/pbs-datastore"
+pbs_gc_schedule: "sat 03:00"
+
+# Retention and checks, run by PBS itself.
+pbs_prune_schedule: daily
+pbs_keep_daily: 7
+pbs_keep_weekly: 4
+pbs_keep_monthly: 6
+pbs_keep_yearly: 1
+pbs_verify_schedule: "sun 04:00"
+pbs_verify_outdated_after_days: 30
+
+# Account that Proxmox VE uses. A token, not a password. The secret is written once to a root-only file.
+pbs_pve_user: pve-backup@pbs
+pbs_pve_token_name: pve
+pbs_pve_token_file: /root/pbs-pve-token.json

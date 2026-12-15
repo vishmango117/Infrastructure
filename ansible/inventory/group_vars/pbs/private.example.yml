@@ -1,0 +1,7 @@
+---
+# Copy to private.yml (gitignored) and fill in real values.
+# Filesystem UUID of the external drive as seen inside the guest (`blkid`).
+pbs_disk_uuid: replace-me
+# Source addresses allowed to reach the PBS UI and API (the Proxmox nodes and the admin machine).
+pbs_allowed_sources:
+  - 198.51.100.0/24

@@ -1,0 +1,23 @@
+# Copy to terraform.tfvars (gitignored) and fill in real values.
+pm_endpoint  = "https://pve.example.invalid:8006/"
+pm_api_token = "user@realm!token-name=00000000-0000-0000-0000-000000000000"
+
+node_name      = "second-node"
+vm_id          = 120
+name           = "pbs-01"
+template_vm_id = 9100
+usb_mapping    = "pbs-4tb"
+
+mac_address     = "BC:24:11:00:00:01"
+ipv4_address    = "198.51.100.210/24"
+ipv4_gateway    = "198.51.100.1"
+ssh_public_keys = ["ssh-ed25519 AAAA... pbs-role"]
+dns_servers     = ["198.51.100.53"]
+
+# Stage 2, after Ansible has built PBS:
+# attach_to_pve    = true
+# pbs_server       = "198.51.100.210"
+# pbs_auth_id      = "pve-backup@pbs!pve"
+# pbs_token_secret = "00000000-0000-0000-0000-000000000000"
+# pbs_fingerprint  = "AA:BB:CC:..."
+# backup_vm_ids    = ["100", "103", "112", "117"]

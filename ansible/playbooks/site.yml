@@ -92,6 +92,14 @@
     - role: dsh_stack
       when: inventory_hostname == 'ai_sandbox_01'
 
+# Proxmox Backup Server. Order matters: Baseline first (it installs the guest agent and the firewall), then this play.
+# The drive UUID and the allowed sources come from the gitignored group_vars/pbs/private.yml.
+- name: Proxmox Backup Server
+  hosts: pbs
+  become: true
+  roles:
+    - pbs
+
 - name: Firewall configuration
   ansible.builtin.import_playbook: firewall.yml
 

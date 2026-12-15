@@ -1,0 +1,10 @@
+---
+# Firewall for the pbs group. SSH is always allowed by Baseline. The PBS web UI and API listen on 8007.
+# pbs_allowed_sources lives in the gitignored private.yml; keep every entry source-limited, never 'any'.
+# One rule per source, each with its own comment: the ufw module matches on port and comment.
+baseline_ufw_rules: >-
+  {%- set out = [] -%}
+  {%- for src in (pbs_allowed_sources | default([])) -%}
+  {%- set _ = out.append({'port': '8007', 'proto': 'tcp', 'rule': 'allow', 'from_ip': src, 'comment': 'pbs ui and api ' ~ loop.index}) -%}
+  {%- endfor -%}
+  {{ out }}
