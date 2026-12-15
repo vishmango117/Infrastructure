@@ -24,7 +24,7 @@ Plex was retired. `Containarr/` holds a separate arr stack with its own Traefik.
 ## What each piece does
 - **Traefik** receives web traffic on ports 80 and 443 and routes it to the right container by host name.
 - **AdGuard Home** answers DNS for the LAN and blocks ad domains. DNS uses port 53. Its admin page is behind Traefik.
-- **DNS records** are set in `dns_custom_records` in the `dns` private vars; see [[adguard-dns]].
+- **DNS records** live in the masterlist `ansible/inventory/group_vars/dns/records.yml` (deployed and planned lists); see [[adguard-dns]]. LAN callers receive the LAN address; tailnet callers receive the Tailscale address for records that have one.
 - **Cloudflare** is used for DNS challenges. The API token is in `private.yml` under `compose_services_env`.
 - **Jellyfin** plays media from the NAS mounts.
 - **Immich** stores and shows photos.

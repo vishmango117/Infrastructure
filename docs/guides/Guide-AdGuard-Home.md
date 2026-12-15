@@ -22,15 +22,21 @@ AdGuard Home rewrites this file after the first start, so the role does not forc
 
 ## The records
 
-`ansible/inventory/group_vars/dns/private.yml` holds `dns_custom_records`. The role lists rewrites through `/control/rewrite/list`, adds missing ones through `/control/rewrite/add` and deletes stale ones through `/control/rewrite/delete`.
+`ansible/inventory/group_vars/dns/records.yml` (gitignored; shape in the committed `records.example.yml`) holds the masterlist: `dns_custom_records` (deployed) and `dns_planned_records` (planned, never served). The role reconciles two disjoint surfaces so nothing shadows anything:
 
-The file wins. A rewrite made only in the admin page is deleted at the next playbook run. A record change does not restart the container.
+- **Global rewrites** (`/control/rewrite`): LAN-only shared names and every `.ts.` name.
+- **Client-scoped rules** (`/control/filtering/set_rules`, inside `# BEGIN ANSIBLE MANAGED DNS` / `# END ANSIBLE MANAGED DNS` markers): dual-network shared names. Each range in `adguard_lan_ranges` answers the LAN address; `100.64.0.0/10` answers the Tailscale address. A global rewrite for a dual-network name would shadow these, so the reconcile deletes it on sight.
+
+The file wins. A managed name changed only in the admin page is removed at the next playbook run; manual rules outside the markers survive. A record change does not restart the container.
 
 ## Checks
 
 - Both resolver addresses answer on port 53.
 - The admin page asks for a login.
 - A default block-list domain is blocked.
+- From the LAN, a dual-network shared name answers the LAN address; from the tailnet, the Tailscale address. A planned name never answers.
 - An unchanged second run makes no persistent change; temporary render files are rewritten.
+
+Set the Tailscale client's On-Demand setting to disconnect on the home Wi-Fi, so a device at home keeps querying the LAN path.
 
 See [[adguard-dns]] for the runbook and [[recovery-runbook]] for restore.

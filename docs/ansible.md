@@ -42,7 +42,8 @@ Real values never go in the repository. Each private file has a committed `.exam
 | `ansible/inventory/connection.yml` | Per-group SSH user and key |
 | `~/.ssh/HomeServer/` (operator machine, outside the repository) | One SSH key pair per Role. The controller holds copies in its own `~/.ssh/HomeServer/`. See "Create a new VM" in `docs/homelab-vm-shapes.md` |
 | `ansible/inventory/group_vars/all/private.yml` | Admin public keys, k3s join token and networks, internal domain, per-project `.env` values, NAS credentials |
-| `ansible/inventory/group_vars/dns/private.yml` | AdGuard admin values, upstream resolvers and DNS records |
+| `ansible/inventory/group_vars/dns/private.yml` | AdGuard admin values and upstream resolvers |
+| `ansible/inventory/group_vars/dns/records.yml` | The DNS masterlist: deployed and planned records, and the LAN ranges that count as LAN callers |
 
 Generate the inventory with `python3 ansible/inventory/generate.py` after any Stack change. It reads each Stack's Terraform state. Every host carries `vm_category: core` or `auxiliary`; core is production infrastructure, auxiliary is expedient and may be off.
 
@@ -62,6 +63,16 @@ ansible-playbook playbooks/baseline.yml --tags admin --limit standard_vms --ask-
 ```
 
 It creates `administrator` with the keys from `group_vars/all/private.yml`, key-only SSH and passwordless sudo. This is the one approved real-run exception before a full Baseline run.
+
+For a Live VM with no `administrator` yet, run the subset from the controller as the personal account, with a role key pinned in `host_vars/<host>.yml` (as for the bastion):
+
+```bash
+ansible-playbook playbooks/baseline.yml --tags admin --limit <host> -e ansible_user=<personal-user> -e ansible_ssh_private_key_file=<personal-key> -e ansible_become_exe=sudo.ws -e live_apply=true --ask-become-pass --diff
+```
+
+- **Ubuntu 26.04 ships `sudo-rs`.** It wraps Ansible's custom prompt, so a run that asks for a sudo password fails with "Timeout (12s) waiting for privilege escalation prompt". The classic sudo is installed beside it as `sudo.ws`: pass `-e ansible_become_exe=sudo.ws`. Once `administrator` has passwordless sudo, no prompt appears and the flag is not needed.
+- **Check mode cannot preview the first run.** It fails at "Admin user keeps its authorized keys" ("user must exist") because the account does not exist yet. Run the real subset, then re-run: the second run reports `changed=0`.
+- The subset creates the account and keys only. The key-only SSH hardening (`PasswordAuthentication no`) comes with the full Baseline run, which should go through `--check --diff` first.
 
 ## How the roles were verified
 

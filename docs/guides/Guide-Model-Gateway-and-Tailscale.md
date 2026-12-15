@@ -17,8 +17,10 @@ tags: [guide, strata, lmstudio, tailscale, models]
 
 ## Tailscale
 - Tailscale is a private network between your devices (a tailnet). Addresses come from the carrier-grade NAT range.
-- The `tailscale` role installs it on `ai-sandbox-03` only. See [[Guide-Tailscale]]. Other guests got it by hand.
+- The `tailscale` role installs it on `ai-sandbox-03`, `bastion-01`, the two DNS resolvers (`dns_01`, `dns_02`) and the media guest (`rocinante_mediaservices`). Other guests got it by hand.
 - List devices: `tailscale status`. A guest's own address: `tailscale ip -4`.
+- Split DNS: the tailnet's internal domain points at the two DNS resolvers' Tailscale addresses (a manual admin-console setting), so `<host>.<domain>` resolves off the home LAN. The resolvers run with `tailscale_accept_dns: false`, so they never loop into MagicDNS.
+- Away from home, the controller is reached through the on-demand Tailscale container (`tailscale-b-ondemand`, userspace mode, SOCKS5 on loopback port 1055, single-use one-hour auth key minted from the Tailscale OAuth client — `TS_PVE_ACCESS_CLIENTID` / `TS_PVE_ACCESS_CLIENTSECRET` in the operator profile `.env`). SSH through the proxy with `ssh -o ProxyCommand='nc -X 5 -x 127.0.0.1:1055 %h %p'`, run the playbook from the controller, then stop the container. Once Split DNS is live, `ssh <controller>.<domain>` resolves through the proxy too.
 - `services/aisandbox01/scripts/tailnet-forward.sh` forwards a local port to a tailnet address. Containers then reach a tailnet service without their own Tailscale node.
   ```sh
   TAILNET_TARGET=<tailnet-ip>:<port> LISTEN_PORT=<port> scripts/tailnet-forward.sh
