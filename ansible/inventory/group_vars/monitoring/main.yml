@@ -18,3 +18,7 @@ compose_services_env:
 # Grafana is the one port open to the LAN. The source range is private (private.yml in this folder).
 baseline_ufw_rules:
   - {port: "3000", proto: tcp, from_ip: "{{ monitoring_grafana_allowed_from }}", comment: grafana}
+  # Tailscale accepts tailnet traffic before ufw does; these rules state the intent and keep it
+  # working if that ever changes (docs/guides/Guide-Tailscale.md).
+  - {port: "22", proto: tcp, from_ip: "100.64.0.0/10", comment: "ssh tailnet"}
+  - {port: "3000", proto: tcp, from_ip: "100.64.0.0/10", comment: "grafana tailnet"}

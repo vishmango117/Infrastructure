@@ -66,8 +66,16 @@ Tiers (owner ranking, 2026-12-15): tier 1 is the DNS service, both Proxmox nodes
 |---|---|---|
 | 9100 | node_exporter on every Standard VM | `monitoring_source_address` only |
 | 9338 | cAdvisor on every Docker host | `monitoring_source_address` only |
-| 3000 | Grafana on monitoring-01 | `monitoring_grafana_allowed_from` (the LAN) |
+| 3000 | Grafana on monitoring-01 | `monitoring_grafana_allowed_from` (the LAN) and the tailnet (`100.64.0.0/10`) |
+| 22 | SSH on monitoring-01 | the LAN and the tailnet |
 | 9090, 9115, 9221, 10019 | Prometheus and exporters on monitoring-01 | 127.0.0.1 only |
+
+### Reaching Grafana from outside the LAN
+
+monitoring-01 is on the tailnet (tag `tag:homelab`, joined with the `tailscale` role like the other service guests), so Grafana works away from home with no tunnel:
+
+- `http://monitoring-01.<tailnet>.ts.net:3000` works from any tailnet device, with no DNS setup.
+- `monitoring`, `grafana` and `monitoring-01` under the home domain carry a tailnet address in the DNS masterlist. A tailnet caller of the resolvers gets the tailnet address and a LAN caller gets the LAN address. A device only uses the home names once it sends that domain to the resolvers: router DHCP at home, tailnet Split DNS away (an owner step in the tailnet admin console).
 
 The cAdvisor port was chosen on 2026-12-15 from the listening ports on every reachable Docker host (coreservices, both DNS resolvers, meridian, ai-sandbox-01, ai-sandbox-03, monitoring-01). 8080 is taken on coreservices and ai-sandbox-03, and 9100 on coreservices (the old Grafana, until it is retired). 9338 was free on all of them. The game, remote-access and Hermes guests were off and were not checked; check them before starting them with cAdvisor enabled (`ss -ltn | grep 9338`).
 
