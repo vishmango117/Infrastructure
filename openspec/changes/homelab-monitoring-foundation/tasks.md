@@ -9,7 +9,7 @@
 ## 2. Owner inputs and secrets
 
 - [ ] 2.1 Owner creates a Proxmox API token `<user>@pve!prometheus` with role `PVEAuditor` on `/` (privilege separation on) and a PBS token with `Datastore.Audit` on the datastores. Verify with a GET to `/access/permissions` for the PVE token (audit rights only) and a `datastore list` call with the PBS token, and that a PVE write call returns 403.
-- [ ] 2.2 Add `ansible/inventory/group_vars/monitoring/private.example.yml` with placeholders for `grafana_admin_password`, the two tokens and `monitoring_source_address` (in `group_vars/all/private.example.yml`), and create the real gitignored files on the controller. Verify `git check-ignore` lists the real files, the examples hold only `198.51.100.x` and placeholder strings, and `gitleaks` reports nothing.
+- [x] 2.2 Add `ansible/inventory/group_vars/monitoring/private.example.yml` with placeholders for `grafana_admin_password`, the two tokens and `monitoring_source_address` (in `group_vars/all/private.example.yml`), and create the real gitignored files on the controller. Verify `git check-ignore` lists the real files, the examples hold only `198.51.100.x` and placeholder strings, and `gitleaks` reports nothing.
 
 ## 3. Monitoring guest
 
