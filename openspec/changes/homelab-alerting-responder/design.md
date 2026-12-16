@@ -57,6 +57,8 @@ These three answers change configuration but not the specs. Task group 1 records
 | Where the responder runs | The Mac (works only at home and awake); the Hermes server guest from `hermes-agent-vm` (always on, not deployed today); `monitoring-01` (too little memory) | Start on the Mac; move to the Hermes server when it exists |
 | Heartbeat watcher | A hosted dead man's switch (healthchecks.io or similar, free tier); a second Prometheus elsewhere; Hermes only | Hosted dead man's switch: it is the only option that works when both the monitor and the Mac are down |
 
+**Owner answers (2026-12-16):** channel **Telegram bot**; the responder runs **on the Mac for now** (it moves to the Hermes server when that exists); the monitor watcher is **a hosted dead man's switch (healthchecks.io style)**. The owner creates the bot token, chat id and check URL and puts them in the gitignored `group_vars/monitoring/private.yml`, never in chat.
+
 ### Decision record (from the exploration with the owner)
 
 | # | Question | Options | Owner answer | Result |

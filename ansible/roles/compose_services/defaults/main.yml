@@ -30,3 +30,7 @@ observability_dns_probe_name: rocinante
 # The Proxmox and PBS exporters start only once their read-only tokens are filled in (private.yml).
 observability_pve_enabled: "{{ (monitoring_pve_token_value | default('replace-me')) not in ['', 'replace-me'] }}"
 observability_pbs_enabled: "{{ (monitoring_pbs_token_value | default('replace-me')) not in ['', 'replace-me'] }}"
+observability_alertmanager_image: prom/alertmanager:v0.35.1
+# Alert delivery switches on once the owner's credentials are set in group_vars/monitoring/private.yml.
+observability_telegram_enabled: "{{ (monitoring_telegram_bot_token | default('replace-me')) not in ['', 'replace-me'] and (monitoring_telegram_chat_id | default('')) | string not in ['', 'replace-me'] }}"
+observability_heartbeat_enabled: "{{ (monitoring_heartbeat_url | default('replace-me')) not in ['', 'replace-me'] }}"

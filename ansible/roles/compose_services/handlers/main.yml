@@ -17,6 +17,15 @@
   failed_when: false
   changed_when: compose_services_bb_reload.status == 200
 
+- name: Reload Alertmanager
+  ansible.builtin.uri:
+    url: http://127.0.0.1:9093/-/reload
+    method: POST
+    status_code: [200]
+  register: compose_services_am_reload
+  failed_when: false
+  changed_when: compose_services_am_reload.status == 200
+
 - name: Restart Grafana
   community.docker.docker_compose_v2:
     project_src: "{{ compose_services_root }}/observability"

@@ -1,0 +1,129 @@
+# Managed by Ansible (compose_services role). Alert rules of homelab-alerting-responder.
+# Built on the recording rules in homelab.rules.yml: target_state is 0 down, 1 up, 2 off by design,
+# 3 up but expected stopped, so a guest expected `stopped` never fires a down alert.
+# Every alert carries `tier` (1 critical, 2 important, 3 best effort) which Alertmanager routes on.
+groups:
+  - name: homelab_availability
+    rules:
+      # --- Proxmox nodes (probed as machines named pve and mcrnpve) ---
+      - alert: NodeDown
+        expr: homelab:target_state{kind="machine", vm=~"pve|mcrnpve"} == 0
+        for: 1m
+        labels: {tier: "1"}
+        annotations:
+          summary: "Proxmox node {{ $labels.vm }} does not answer"
+          description: "Every guest on {{ $labels.vm }} is affected; their own alerts are suppressed."
+
+      # --- Machines and services, wait by tier: 1 minute, 5 minutes, 15 minutes ---
+      - alert: MachineDown
+        expr: homelab:target_state{kind="machine", tier="1", vm!~"pve|mcrnpve"} == 0
+        for: 1m
+        labels: {tier: "1"}
+        annotations: &machine_down
+          summary: "{{ $labels.vm }} does not answer ping"
+          description: "Machine {{ $labels.name }} (tier {{ $labels.tier }}) has failed its ping check; services on it are suppressed."
+      - alert: MachineDown
+        expr: homelab:target_state{kind="machine", tier="2", vm!~"pve|mcrnpve"} == 0
+        for: 5m
+        labels: {tier: "2"}
+        annotations: *machine_down
+      - alert: MachineDown
+        expr: homelab:target_state{kind="machine", tier="3", vm!~"pve|mcrnpve"} == 0
+        for: 15m
+        labels: {tier: "3"}
+        annotations: *machine_down
+
+      - alert: ServiceDown
+        expr: homelab:target_state{kind="service", tier="1"} == 0
+        for: 1m
+        labels: {tier: "1"}
+        annotations: &service_down
+          summary: "{{ $labels.name }} is down"
+          description: "Service {{ $labels.name }} (tier {{ $labels.tier }}, stack {{ $labels.stack }}) on {{ $labels.vm }} fails its {{ $labels.check }} check."
+      - alert: ServiceDown
+        expr: homelab:target_state{kind="service", tier="2"} == 0
+        for: 5m
+        labels: {tier: "2"}
+        annotations: *service_down
+      - alert: ServiceDown
+        expr: homelab:target_state{kind="service", tier="3"} == 0
+        for: 15m
+        labels: {tier: "3"}
+        annotations: *service_down
+
+      # The resolvers are judged as a pair: one down is the tier 2 ServiceDown above (dns-01 or dns-02),
+      # both down is this tier 1 alert.
+      - alert: DnsServiceDown
+        expr: homelab:pair_state{pair="dns"} == 0
+        for: 1m
+        labels: {tier: "1"}
+        annotations:
+          summary: "Both DNS resolvers are down"
+          description: "The whole LAN loses internal names."
+
+      # A guest or service that should be off but answers: fix the catalog or stop the guest.
+      - alert: ExpectedStateMismatch
+        expr: homelab:target_state == 3
+        for: 15m
+        labels: {tier: "3"}
+        annotations:
+          summary: "{{ $labels.name }} is running but the catalog expects it stopped"
+          description: "Correct expect in group_vars/monitoring/services.yml or stop {{ $labels.vm }}."
+
+  - name: homelab_capacity
+    rules:
+      - alert: NodeMemoryLow
+        expr: (pve_memory_size_bytes{id=~"node/.*"} - pve_memory_usage_bytes{id=~"node/.*"}) < 1073741824
+        for: 15m
+        labels: {tier: "2"}
+        annotations:
+          summary: "{{ $labels.id }} has less than 1 GiB of memory free"
+          description: "Guests on this node hold their whole allocation (ballooning is off); starting another guest will fail or swap."
+
+      - alert: GuestSwapInUse
+        expr: (node_memory_SwapTotal_bytes - node_memory_SwapFree_bytes) > 2147483648
+        for: 15m
+        labels: {tier: "2"}
+        annotations:
+          summary: "{{ $labels.vm }} has more than 2 GiB of swap in use"
+          description: "Memory pressure inside the guest. Swap of the Proxmox nodes themselves is not collected (no node_exporter on the nodes)."
+
+      - alert: FilesystemAlmostFull
+        expr: |
+          1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|nsfs|ramfs"}
+              / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|nsfs|ramfs"} > 0.85
+        for: 15m
+        labels: {tier: "2"}
+        annotations: &fs_full
+          summary: "{{ $labels.vm }} {{ $labels.mountpoint }} is more than 85% full"
+          description: "Filesystem {{ $labels.mountpoint }} on {{ $labels.vm }}."
+      - alert: FilesystemAlmostFull
+        expr: |
+          1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|nsfs|ramfs"}
+              / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|nsfs|ramfs"} > 0.95
+        for: 5m
+        labels: {tier: "1"}
+        annotations:
+          summary: "{{ $labels.vm }} {{ $labels.mountpoint }} is more than 95% full"
+          description: "Filesystem {{ $labels.mountpoint }} on {{ $labels.vm }}."
+
+      # pbs-exporter exports the time of the newest snapshot per guest; the series can appear twice
+      # after the exporter's upgrade, so take the max. Verified against a running exporter only once
+      # the PBS token exists (homelab-monitoring-foundation task 2.1).
+      - alert: BackupTooOld
+        expr: time() - max by (vm_id) (pbs_snapshot_vm_last_timestamp) > 26 * 3600
+        for: 15m
+        labels: {tier: "2"}
+        annotations:
+          summary: "The last backup of guest {{ $labels.vm_id }} is older than 26 hours"
+          description: "Check the backup job and the datastore on pbs-01."
+
+  - name: homelab_monitor
+    rules:
+      # Always firing. Alertmanager sends it to the outside watcher every minute; when it stops arriving
+      # the watcher tells the owner that the monitor itself is down.
+      - alert: Heartbeat
+        expr: vector(1)
+        labels: {tier: "heartbeat"}
+        annotations:
+          summary: "Monitor heartbeat"

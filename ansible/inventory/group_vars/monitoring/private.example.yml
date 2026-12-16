@@ -26,3 +26,12 @@ monitoring_extra_addresses:
 
 # Source range allowed to open Grafana (port 3000), usually the LAN.
 monitoring_grafana_allowed_from: "198.51.100.0/24"
+
+# Alert delivery (homelab-alerting-responder). Each switches on once its value is not replace-me.
+# Telegram: create a bot with @BotFather for the token; get the numeric chat id by messaging the bot
+# and reading https://api.telegram.org/bot<token>/getUpdates (never paste the token into a chat).
+monitoring_telegram_bot_token: replace-me
+monitoring_telegram_chat_id: replace-me
+# Dead man's switch: a healthchecks.io-style check URL. Alertmanager pings it every minute; set its
+# grace period to 10 minutes so the owner is told when monitoring-01 stops pinging.
+monitoring_heartbeat_url: replace-me

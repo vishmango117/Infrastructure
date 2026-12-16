@@ -2,13 +2,13 @@
 
 ## 1. Owner decisions
 
-- [ ] 1.1 Record the owner's answers to design decision 9 (channel, responder location, heartbeat watcher) in the decision table of `design.md` and in the vault Decision note. Verify all three rows have an owner answer before any task in group 2 starts.
+- [x] 1.1 Record the owner's answers to design decision 9 (channel, responder location, heartbeat watcher) in the decision table of `design.md` and in the vault Decision note. Verify all three rows have an owner answer before any task in group 2 starts.
 
 ## 2. Alertmanager and rules
 
-- [ ] 2.1 Add Alertmanager (image pinned by tag) to `observability.yml.j2` and `alertmanager.yml.j2` with tier routes, repeat intervals, `send_resolved`, the null receiver for tier 3 and the inhibit rules of design decision 4. Verify `amtool check-config` passes on the rendered file.
-- [ ] 2.2 Add `rules/alerts.yml` on top of the foundation's recording rules: service down, machine down, node down, DNS resolver down, DNS service down, expected-state mismatch, node memory and swap, filesystem 85 and 95 percent, backup age over 26 hours, and `Heartbeat`. Verify `promtool check rules` passes.
-- [ ] 2.3 Add `rules/alerts_test.yml` covering every scenario in the `alerting` spec (expected-up down, stopped quiet, mismatch, one and both resolvers, backup age, node swap, host-down inhibition through `amtool` routing tests). Verify `promtool test rules` and `amtool config routes test` pass for each case.
+- [x] 2.1 Add Alertmanager (image pinned by tag) to `observability.yml.j2` and `alertmanager.yml.j2` with tier routes, repeat intervals, `send_resolved`, the null receiver for tier 3 and the inhibit rules of design decision 4. Verify `amtool check-config` passes on the rendered file.
+- [x] 2.2 Add `rules/alerts.yml` on top of the foundation's recording rules: service down, machine down, node down, DNS resolver down, DNS service down, expected-state mismatch, node memory and swap, filesystem 85 and 95 percent, backup age over 26 hours, and `Heartbeat`. Verify `promtool check rules` passes.
+- [x] 2.3 Add `rules/alerts_test.yml` covering every scenario in the `alerting` spec (expected-up down, stopped quiet, mismatch, one and both resolvers, backup age, node swap, host-down inhibition through `amtool` routing tests). Verify `promtool test rules` and `amtool config routes test` pass for each case.
 - [ ] 2.4 Deploy with a one-day silence covering all alerts. Verify Alertmanager shows the alerts that would fire, review them with the owner (the primary node swap alert is expected), adjust thresholds in the rules and tests, then remove the silence. Document thresholds in `docs/alerting.md`.
 
 ## 3. Owner channel

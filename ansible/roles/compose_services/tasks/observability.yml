@@ -115,10 +115,13 @@
     group: "{{ compose_services_owner }}"
     mode: "0644"
 
+# unsafe_writes: these files are single-file bind mounts; a replaced file gets a new inode and the
+# container would keep reading the old one, so the content is written in place.
 - name: Prometheus, blackbox and rule config
   ansible.builtin.template:
     src: "observability/{{ item.src }}"
     dest: "{{ compose_services_root }}/observability/config/{{ item.dest }}"
+    unsafe_writes: true
     owner: "{{ compose_services_owner }}"
     group: "{{ compose_services_owner }}"
     mode: "0644"
@@ -129,6 +132,51 @@
   notify:
     - Reload Prometheus
     - Reload blackbox
+
+- name: Alert rules and their tests
+  ansible.builtin.copy:
+    src: "observability/{{ item.src }}"
+    dest: "{{ compose_services_root }}/observability/{{ item.dest }}"
+    owner: "{{ compose_services_owner }}"
+    group: "{{ compose_services_owner }}"
+    mode: "0644"
+  loop:
+    - {src: rules/alerts.yml, dest: config/rules/alerts.yml}
+    - {src: tests/alerts_test.yml, dest: tests/alerts_test.yml}
+  notify: Reload Prometheus
+
+- name: Alertmanager config directories
+  ansible.builtin.file:
+    path: "{{ compose_services_root }}/observability/config/secrets"
+    state: directory
+    owner: "{{ compose_services_owner }}"
+    group: "{{ compose_services_owner }}"
+    mode: "0700"
+
+- name: Alertmanager routing
+  ansible.builtin.template:
+    src: observability/alertmanager.yml.j2
+    dest: "{{ compose_services_root }}/observability/config/alertmanager.yml"
+    unsafe_writes: true
+    owner: "{{ compose_services_owner }}"
+    group: "{{ compose_services_owner }}"
+    mode: "0644"
+  notify: Reload Alertmanager
+
+- name: Alertmanager secrets (written only when set)
+  ansible.builtin.copy:
+    content: "{{ item.value }}"
+    dest: "{{ compose_services_root }}/observability/config/secrets/{{ item.name }}"
+    owner: "{{ compose_services_owner }}"
+    group: "{{ compose_services_owner }}"
+    mode: "0600"
+  loop:
+    - {name: telegram_bot_token, value: "{{ monitoring_telegram_bot_token | default('') }}", enabled: "{{ observability_telegram_enabled }}"}
+    - {name: heartbeat_url, value: "{{ monitoring_heartbeat_url | default('') }}", enabled: "{{ observability_heartbeat_enabled }}"}
+  loop_control: {label: "{{ item.name }}"}
+  when: item.enabled | bool
+  no_log: true
+  notify: Reload Alertmanager
 
 - name: Probe and scrape target lists from the catalog
   ansible.builtin.template:

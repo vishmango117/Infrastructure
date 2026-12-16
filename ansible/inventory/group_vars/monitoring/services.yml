@@ -13,6 +13,8 @@
 #   stack:  the Compose project name AS RUNNING (cAdvisor's com.docker.compose.project label), empty when not a
 #           Compose project. Live names can differ from the repo templates: on coreservices Jellyfin, Calibre-Web
 #           and Traefik run in a project called `services` and Immich in `immich` (checked 2026-12-16).
+#   node:   the Proxmox node the guest runs on (pve or mcrnpve); a down node suppresses the alerts of its guests.
+#           Left out for things that are not Proxmox guests.
 #   pair:   members of a redundant pair share a pair name (see monitoring_pairs)
 # Machines also carry `inventory` (the Ansible host, for node_exporter) and `cadvisor` (Docker host).
 
@@ -23,63 +25,63 @@ monitoring_pairs:
 
 monitoring_services:
   # --- tier 1 -------------------------------------------------------------------------------
-  - {name: proxmox-pve, check: https, target: pve, port: 8006, valid: [200, 301, 302, 401], expect: up, tier: 1, vm: pve, stack: ""}
-  - {name: proxmox-mcrnpve, check: https, target: mcrnpve, port: 8006, valid: [200, 301, 302, 401], expect: up, tier: 1, vm: mcrnpve, stack: ""}
-  - {name: nas-smb, check: tcp, target: nas, port: 445, expect: up, tier: 1, vm: BarbPiccola-NAS, stack: ""}
-  - {name: nas-web, check: https, target: nas, valid: [200, 301, 302], expect: up, tier: 1, vm: BarbPiccola-NAS, stack: ""}
+  - {name: proxmox-pve, check: https, target: pve, port: 8006, valid: [200, 301, 302, 401], expect: up, tier: 1, vm: pve, node: pve, stack: ""}
+  - {name: proxmox-mcrnpve, check: https, target: mcrnpve, port: 8006, valid: [200, 301, 302, 401], expect: up, tier: 1, vm: mcrnpve, node: mcrnpve, stack: ""}
+  - {name: nas-smb, check: tcp, target: nas, port: 445, expect: up, tier: 1, vm: BarbPiccola-NAS, node: pve, stack: ""}
+  - {name: nas-web, check: https, target: nas, valid: [200, 301, 302], expect: up, tier: 1, vm: BarbPiccola-NAS, node: pve, stack: ""}
   # --- tier 2 -------------------------------------------------------------------------------
-  - {name: dns-01, check: dns, target: dns1, expect: up, tier: 2, vm: DNS-01, stack: routing_dns, pair: dns}
-  - {name: dns-02, check: dns, target: dns2, expect: up, tier: 2, vm: DNS-02, stack: routing_dns, pair: dns}
-  - {name: traefik-dns-01, check: tcp, target: dns1, port: 443, expect: up, tier: 2, vm: DNS-01, stack: routing_dns}
-  - {name: traefik-dns-02, check: tcp, target: dns2, port: 443, expect: up, tier: 2, vm: DNS-02, stack: routing_dns}
-  - {name: traefik-rocinante, check: tcp, target: rocinante, port: 443, expect: up, tier: 2, vm: Rocinante-MediaServices, stack: services}
-  - {name: pbs, check: https, target: pbs-01, port: 8007, expect: up, tier: 2, vm: pbs-01, stack: ""}
-  - {name: controller-ssh, check: tcp, target: azuredragon, port: 22, expect: up, tier: 2, vm: AzureDragon-Ansible, stack: ""}
-  - {name: bastion-ssh, check: tcp, target: bastion-01, port: 22, expect: up, tier: 2, vm: bastion-01, stack: ""}
+  - {name: dns-01, check: dns, target: dns1, expect: up, tier: 2, vm: DNS-01, node: pve, stack: routing_dns, pair: dns}
+  - {name: dns-02, check: dns, target: dns2, expect: up, tier: 2, vm: DNS-02, node: mcrnpve, stack: routing_dns, pair: dns}
+  - {name: traefik-dns-01, check: tcp, target: dns1, port: 443, expect: up, tier: 2, vm: DNS-01, node: pve, stack: routing_dns}
+  - {name: traefik-dns-02, check: tcp, target: dns2, port: 443, expect: up, tier: 2, vm: DNS-02, node: mcrnpve, stack: routing_dns}
+  - {name: traefik-rocinante, check: tcp, target: rocinante, port: 443, expect: up, tier: 2, vm: Rocinante-MediaServices, node: pve, stack: services}
+  - {name: pbs, check: https, target: pbs-01, port: 8007, expect: up, tier: 2, vm: pbs-01, node: mcrnpve, stack: ""}
+  - {name: controller-ssh, check: tcp, target: azuredragon, port: 22, expect: up, tier: 2, vm: AzureDragon-Ansible, node: mcrnpve, stack: ""}
+  - {name: bastion-ssh, check: tcp, target: bastion-01, port: 22, expect: up, tier: 2, vm: bastion-01, node: mcrnpve, stack: ""}
   # The meridian guest holds no app today (2026-12-16). The Meridian stack (project-meridian-deploy) runs on
   # ai-sandbox-03, bound to 127.0.0.1 and published through tailscale serve, so no LAN probe reaches it; its
   # containers show under ai-sandbox-03. Set expect: up once the app answers on the meridian guest.
-  - {name: meridian, check: https, target: meridian, valid: [200, 301, 302, 401, 403], expect: planned, tier: 2, vm: meridian, stack: ""}
-  - {name: dsh, check: http, target: ai-sandbox-01, port: 8443, valid: [200, 301, 302], expect: up, tier: 2, vm: ai-sandbox-01, stack: dsh}
-  - {name: keycloak-dsh, check: http, target: ai-sandbox-01, port: 18081, valid: [200, 301, 302], expect: up, tier: 2, vm: ai-sandbox-01, stack: dsh}
-  - {name: rakazo, check: http, target: ai-sandbox-03, port: 5173, expect: up, tier: 2, vm: ai-sandbox-03, stack: rakazo}
+  - {name: meridian, check: https, target: meridian, valid: [200, 301, 302, 401, 403], expect: planned, tier: 2, vm: meridian, node: pve, stack: ""}
+  - {name: dsh, check: http, target: ai-sandbox-01, port: 8443, valid: [200, 301, 302], expect: up, tier: 2, vm: ai-sandbox-01, node: pve, stack: dsh}
+  - {name: keycloak-dsh, check: http, target: ai-sandbox-01, port: 18081, valid: [200, 301, 302], expect: up, tier: 2, vm: ai-sandbox-01, node: pve, stack: dsh}
+  - {name: rakazo, check: http, target: ai-sandbox-03, port: 5173, expect: up, tier: 2, vm: ai-sandbox-03, node: pve, stack: rakazo}
   # --- tier 3 -------------------------------------------------------------------------------
-  - {name: jellyfin, check: http, target: rocinante, port: 8096, path: /health, expect: up, tier: 3, vm: Rocinante-MediaServices, stack: services}
-  - {name: calibre-web, check: https, target: books, hostname: books, valid: [200, 301, 302], expect: up, tier: 3, vm: Rocinante-MediaServices, stack: services}
-  - {name: immich, check: http, target: rocinante, port: 2283, path: /api/server/ping, expect: up, tier: 3, vm: Rocinante-MediaServices, stack: immich}
-  - {name: grafana, check: http, target: monitoring-01, port: 3000, path: /api/health, expect: up, tier: 3, vm: monitoring-01, stack: observability}
+  - {name: jellyfin, check: http, target: rocinante, port: 8096, path: /health, expect: up, tier: 3, vm: Rocinante-MediaServices, node: pve, stack: services}
+  - {name: calibre-web, check: https, target: books, hostname: books, valid: [200, 301, 302], expect: up, tier: 3, vm: Rocinante-MediaServices, node: pve, stack: services}
+  - {name: immich, check: http, target: rocinante, port: 2283, path: /api/server/ping, expect: up, tier: 3, vm: Rocinante-MediaServices, node: pve, stack: immich}
+  - {name: grafana, check: http, target: monitoring-01, port: 3000, path: /api/health, expect: up, tier: 3, vm: monitoring-01, node: mcrnpve, stack: observability}
   - {name: model-gateway, check: http, target: strata, port: 8080, valid: [200, 301, 302], expect: up, tier: 3, vm: SOM-Analytics-PC, stack: ""}
-  - {name: minecraft, check: tcp, target: guanshiyin, port: 25564, expect: stopped, tier: 3, vm: Guanshiyin-GameServers, stack: games}
-  - {name: satisfactory, check: tcp, target: guanshiyin, port: 7777, expect: stopped, tier: 3, vm: Guanshiyin-GameServers, stack: games}
+  - {name: minecraft, check: tcp, target: guanshiyin, port: 25564, expect: stopped, tier: 3, vm: Guanshiyin-GameServers, node: pve, stack: games}
+  - {name: satisfactory, check: tcp, target: guanshiyin, port: 7777, expect: stopped, tier: 3, vm: Guanshiyin-GameServers, node: pve, stack: games}
   - {name: rustdesk, check: tcp, target: jumpbox, port: 21116, expect: stopped, tier: 3, vm: JumpBox, stack: rustdesk}
   # --- planned: listed, never probed ----------------------------------------------------------
   # Hermes is moving to a native install on ai-sandbox-01 (parallel work, 2026-12-15); set expect: up once it answers.
-  - {name: hermes, check: http, target: ai-sandbox-01, port: 9119, expect: planned, tier: 3, vm: ai-sandbox-01, stack: ""}
+  - {name: hermes, check: http, target: ai-sandbox-01, port: 9119, expect: planned, tier: 3, vm: ai-sandbox-01, node: pve, stack: ""}
   - {name: containarr, check: tcp, target: sonarr, port: 8989, expect: planned, tier: 3, vm: Containarr, stack: containarr}
   - {name: opnsense, check: https, target: opnsense, expect: planned, tier: 2, vm: opnsense, stack: ""}
 
 monitoring_machines:
-  - {name: pve, check: icmp, target: pve, expect: up, tier: 1, vm: pve}
-  - {name: mcrnpve, check: icmp, target: mcrnpve, expect: up, tier: 1, vm: mcrnpve}
-  - {name: nas, check: icmp, target: nas, expect: up, tier: 1, vm: BarbPiccola-NAS}
-  - {name: monitoring-01, check: icmp, target: monitoring-01, expect: up, tier: 1, vm: monitoring-01, inventory: monitoring_01, cadvisor: true}
-  - {name: dns-01, check: icmp, target: dns1, expect: up, tier: 2, vm: DNS-01, inventory: dns_01, cadvisor: true}
-  - {name: dns-02, check: icmp, target: dns2, expect: up, tier: 2, vm: DNS-02, inventory: dns_02, cadvisor: true}
-  - {name: azuredragon, check: icmp, target: azuredragon, expect: up, tier: 2, vm: AzureDragon-Ansible, inventory: azuredragon_ansible}
-  - {name: bastion-01, check: icmp, target: bastion-01, expect: up, tier: 2, vm: bastion-01, inventory: bastion_01}
-  - {name: pbs-01, check: icmp, target: pbs-01, expect: up, tier: 2, vm: pbs-01, inventory: pbs_01}
-  - {name: rocinante, check: icmp, target: rocinante, expect: up, tier: 2, vm: Rocinante-MediaServices, inventory: rocinante_mediaservices, cadvisor: true}
-  - {name: ai-sandbox-01, check: icmp, target: ai-sandbox-01, expect: up, tier: 2, vm: ai-sandbox-01, inventory: ai_sandbox_01, cadvisor: true}
-  - {name: ai-sandbox-03, check: icmp, target: ai-sandbox-03, expect: up, tier: 2, vm: ai-sandbox-03, inventory: ai_sandbox_03, cadvisor: true}
-  - {name: meridian, check: icmp, target: meridian, expect: up, tier: 2, vm: meridian, inventory: meridian, cadvisor: true}
+  - {name: pve, check: icmp, target: pve, expect: up, tier: 1, vm: pve, node: pve}
+  - {name: mcrnpve, check: icmp, target: mcrnpve, expect: up, tier: 1, vm: mcrnpve, node: mcrnpve}
+  - {name: nas, check: icmp, target: nas, expect: up, tier: 1, vm: BarbPiccola-NAS, node: pve}
+  - {name: monitoring-01, check: icmp, target: monitoring-01, expect: up, tier: 1, vm: monitoring-01, node: mcrnpve, inventory: monitoring_01, cadvisor: true}
+  - {name: dns-01, check: icmp, target: dns1, expect: up, tier: 2, vm: DNS-01, node: pve, inventory: dns_01, cadvisor: true}
+  - {name: dns-02, check: icmp, target: dns2, expect: up, tier: 2, vm: DNS-02, node: mcrnpve, inventory: dns_02, cadvisor: true}
+  - {name: azuredragon, check: icmp, target: azuredragon, expect: up, tier: 2, vm: AzureDragon-Ansible, node: mcrnpve, inventory: azuredragon_ansible}
+  - {name: bastion-01, check: icmp, target: bastion-01, expect: up, tier: 2, vm: bastion-01, node: mcrnpve, inventory: bastion_01}
+  - {name: pbs-01, check: icmp, target: pbs-01, expect: up, tier: 2, vm: pbs-01, node: mcrnpve, inventory: pbs_01}
+  - {name: rocinante, check: icmp, target: rocinante, expect: up, tier: 2, vm: Rocinante-MediaServices, node: pve, inventory: rocinante_mediaservices, cadvisor: true}
+  - {name: ai-sandbox-01, check: icmp, target: ai-sandbox-01, expect: up, tier: 2, vm: ai-sandbox-01, node: pve, inventory: ai_sandbox_01, cadvisor: true}
+  - {name: ai-sandbox-03, check: icmp, target: ai-sandbox-03, expect: up, tier: 2, vm: ai-sandbox-03, node: pve, inventory: ai_sandbox_03, cadvisor: true}
+  - {name: meridian, check: icmp, target: meridian, expect: up, tier: 2, vm: meridian, node: pve, inventory: meridian, cadvisor: true}
   - {name: som-analytics-pc, check: icmp, target: strata, expect: up, tier: 3, vm: SOM-Analytics-PC}
-  - {name: guanshiyin, check: icmp, target: guanshiyin, expect: stopped, tier: 3, vm: Guanshiyin-GameServers}
-  - {name: barkeith, check: icmp, target: barkeith, expect: stopped, tier: 3, vm: Barkeith-DataPlatform}
-  - {name: edwardisrael, check: icmp, target: edwardisrael, expect: stopped, tier: 3, vm: EdwardIsrael-DevSandbox}
-  - {name: k3s-control-01, check: icmp, target: k3s-control-01, expect: stopped, tier: 3, vm: k3s-control-01}
-  - {name: k3s-worker-01, check: icmp, target: k3s-worker-01, expect: stopped, tier: 3, vm: k3s-worker-01}
-  - {name: k3s-worker-02, check: icmp, target: k3s-worker-02, expect: stopped, tier: 3, vm: k3s-worker-02}
+  - {name: guanshiyin, check: icmp, target: guanshiyin, expect: stopped, tier: 3, vm: Guanshiyin-GameServers, node: pve}
+  - {name: barkeith, check: icmp, target: barkeith, expect: stopped, tier: 3, vm: Barkeith-DataPlatform, node: mcrnpve}
+  - {name: edwardisrael, check: icmp, target: edwardisrael, expect: stopped, tier: 3, vm: EdwardIsrael-DevSandbox, node: pve}
+  - {name: k3s-control-01, check: icmp, target: k3s-control-01, expect: stopped, tier: 3, vm: k3s-control-01, node: mcrnpve}
+  - {name: k3s-worker-01, check: icmp, target: k3s-worker-01, expect: stopped, tier: 3, vm: k3s-worker-01, node: pve}
+  - {name: k3s-worker-02, check: icmp, target: k3s-worker-02, expect: stopped, tier: 3, vm: k3s-worker-02, node: pve}
   - {name: jumpbox, check: icmp, target: jumpbox, expect: stopped, tier: 3, vm: JumpBox}
-  - {name: w11, check: icmp, target: w11, expect: stopped, tier: 3, vm: W11}
-  - {name: medinastation-fw, check: icmp, target: firewall, expect: stopped, tier: 3, vm: MedinaStation-FW}
+  - {name: w11, check: icmp, target: w11, expect: stopped, tier: 3, vm: W11, node: pve}
+  - {name: medinastation-fw, check: icmp, target: firewall, expect: stopped, tier: 3, vm: MedinaStation-FW, node: mcrnpve}
   - {name: ai-sandbox-02, check: icmp, target: ai-sandbox-02, expect: planned, tier: 3, vm: ai-sandbox-02}

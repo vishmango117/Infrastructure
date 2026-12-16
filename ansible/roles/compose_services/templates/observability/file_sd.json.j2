@@ -15,7 +15,7 @@
 {%-         set module = 'http_reachable' if e.valid is defined else 'http_2xx' -%}
 {%-       endif -%}
 {%-       set labels = {'__param_module': module, 'name': e.name, 'kind': e.kind, 'vm': e.vm,
-                        'stack': e.stack | default(''), 'tier': e.tier | string, 'expect': e.expect,
+                        'stack': e.stack | default(''), 'node': e.node | default(''), 'tier': e.tier | string, 'expect': e.expect,
                         'pair': e.pair | default(''), 'check': e.check} -%}
 {%-       if e.hostname is defined -%}
 {%-         set _ = labels.update({'__param_hostname': e.hostname ~ '.' ~ compose_services_domain}) -%}

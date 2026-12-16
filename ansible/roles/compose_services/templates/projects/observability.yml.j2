@@ -35,6 +35,24 @@ services:
       - --web.listen-address=127.0.0.1:9115
     volumes:
       - ./config/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+
+  alertmanager:
+    image: {{ observability_alertmanager_image }}
+    container_name: alertmanager
+    network_mode: host
+    restart: unless-stopped
+    # Root only so it can read the 0600 secret files; nothing is writable except its data volume.
+    user: root
+    read_only: true
+    cap_drop: [ALL]
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.listen-address=127.0.0.1:9093
+    volumes:
+      - ./config/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./config/secrets:/etc/alertmanager/secrets:ro
+      - alertmanager-data:/alertmanager
 {% if observability_pve_enabled | bool %}
 
   pve-exporter:
@@ -89,5 +107,6 @@ services:
       - ./grafana/dashboards:/etc/grafana/dashboards:ro
 
 volumes:
+  alertmanager-data:
   prometheus-data:
   grafana-data:

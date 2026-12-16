@@ -1,0 +1,64 @@
+# Managed by Ansible (compose_services role). Routing of homelab-alerting-responder.
+#   tier 1  at once (30 s grouping), repeated every hour until resolved
+#   tier 2  5 minute grouping wait, repeated every 4 hours
+#   tier 3  never pushed: it goes to the null receiver and appears in the daily digest the Hermes responder sends
+#   heartbeat  always firing, sent every minute to the outside watcher when one is configured
+# Telegram and the heartbeat switch on only when their credentials are set in group_vars/monitoring/private.yml.
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: "null"
+  group_by: [alertname, vm]
+  routes:
+    - matchers: [tier="heartbeat"]
+      receiver: {{ 'heartbeat' if observability_heartbeat_enabled | bool else '"null"' }}
+      group_wait: 0s
+      group_interval: 1m
+      repeat_interval: 1m
+    - matchers: [tier="1"]
+      receiver: {{ 'telegram' if observability_telegram_enabled | bool else '"null"' }}
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 1h
+    - matchers: [tier="2"]
+      receiver: {{ 'telegram' if observability_telegram_enabled | bool else '"null"' }}
+      group_wait: 5m
+      group_interval: 10m
+      repeat_interval: 4h
+    - matchers: [tier="3"]
+      receiver: "null"
+
+# A down machine explains the failures of what runs on it; a down Proxmox node explains its guests.
+# The suppressing alert is still delivered.
+inhibit_rules:
+  - source_matchers: [alertname="MachineDown"]
+    target_matchers: [alertname="ServiceDown"]
+    equal: [vm]
+  - source_matchers: [alertname="NodeDown"]
+    target_matchers: ['alertname=~"MachineDown|ServiceDown|FilesystemAlmostFull|GuestSwapInUse"']
+    equal: [node]
+  - source_matchers: [alertname="DnsServiceDown"]
+    target_matchers: [alertname="ServiceDown", pair="dns"]
+
+receivers:
+  - name: "null"
+{% if observability_telegram_enabled | bool %}
+  - name: telegram
+    telegram_configs:
+      - bot_token_file: /etc/alertmanager/secrets/telegram_bot_token
+        chat_id: {{ monitoring_telegram_chat_id }}
+        send_resolved: true
+        parse_mode: ""
+        message: |-
+          {% raw %}{{ if eq .Status "firing" }}FIRING{{ else }}RESOLVED{{ end }} tier {{ .CommonLabels.tier }}: {{ .CommonAnnotations.summary }}
+          {{ range .Alerts }}{{ .Annotations.description }}
+          {{ end }}{% endraw %}
+
+{% endif %}
+{% if observability_heartbeat_enabled | bool %}
+  - name: heartbeat
+    webhook_configs:
+      - url_file: /etc/alertmanager/secrets/heartbeat_url
+        send_resolved: false
+{% endif %}
