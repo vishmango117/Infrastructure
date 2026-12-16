@@ -1,0 +1,64 @@
+---
+# Fallback for hosts where ufw is inactive (the controller and coreservices, 2026-12-16): without it the
+# exporter port answers the whole LAN. Restricts one TCP port to monitoring_source_address with two
+# iptables rules, restored at boot by a oneshot unit. Nothing else is touched, and it does nothing when ufw
+# is active (the ufw rule does the job). Variables: exporter_fw_port, exporter_fw_name.
+- name: Check whether ufw is active
+  ansible.builtin.command: ufw status
+  register: exporter_fw_ufw
+  changed_when: false
+  check_mode: false
+  failed_when: false
+
+- name: Exporter port restricted by iptables where ufw is off
+  when: "'inactive' in (exporter_fw_ufw.stdout | default('inactive')) or exporter_fw_ufw.rc != 0"
+  block:
+    - name: Install iptables
+      ansible.builtin.apt:
+        name: iptables
+        state: present
+
+    - name: Firewall script
+      register: exporter_fw_script
+      ansible.builtin.copy:
+        dest: /usr/local/sbin/exporter-fw
+        owner: root
+        group: root
+        mode: "0755"
+        content: |
+          #!/bin/sh
+          # Managed by Ansible (baseline role). Usage: exporter-fw <port> <allowed source>
+          P="$1"; S="$2"
+          iptables -C INPUT -p tcp --dport "$P" -j DROP 2>/dev/null || iptables -I INPUT 1 -p tcp --dport "$P" -j DROP
+          iptables -C INPUT -p tcp --dport "$P" -s "$S" -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -p tcp --dport "$P" -s "$S" -j ACCEPT
+          # The host itself (container health checks, local scrapes) must still reach the port.
+          iptables -C INPUT -p tcp --dport "$P" -s 127.0.0.1 -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -p tcp --dport "$P" -s 127.0.0.1 -j ACCEPT
+
+    - name: Firewall unit
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/exporter-fw-{{ exporter_fw_name }}.service"
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Limit the {{ exporter_fw_name }} port to the monitoring guest (Ansible)
+          After=network-pre.target docker.service
+          Wants=network-pre.target
+
+          [Service]
+          Type=oneshot
+          RemainAfterExit=yes
+          ExecStart=/usr/local/sbin/exporter-fw {{ exporter_fw_port }} {{ monitoring_source_address }}
+
+          [Install]
+          WantedBy=multi-user.target
+      register: exporter_fw_unit
+
+    - name: Firewall unit enabled and applied
+      ansible.builtin.systemd:
+        name: "exporter-fw-{{ exporter_fw_name }}.service"
+        enabled: true
+        state: "{{ 'restarted' if (exporter_fw_unit.changed or exporter_fw_script.changed) else 'started' }}"
+        daemon_reload: true
+      ignore_errors: "{{ ansible_check_mode }}"

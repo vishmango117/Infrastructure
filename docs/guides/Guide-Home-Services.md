@@ -11,13 +11,15 @@ All of these run as Docker Compose projects. See [[Guide-Docker-and-Compose]].
 | coreservices | `routing` | Traefik reverse proxy |
 | coreservices | `coreservices` | Jellyfin (media), Calibre-Web (books) |
 | coreservices | `photo` | Immich (photos) with Postgres, Valkey, machine learning |
-| coreservices | `monitoring` | Grafana, cAdvisor |
+| monitoring-01 | `observability` | Prometheus, blackbox_exporter, Proxmox and PBS exporters, Grafana (see `docs/monitoring.md`) |
 | dns (two guests) | `routing_dns` | AdGuard Home resolver and Traefik |
 | gameservices | `games` | Minecraft server, Satisfactory server |
 | gameservices | `routing_cloudflare` | Traefik with Cloudflare DNS |
 | remote-access | `rustdesk` | RustDesk server (remote desktop relay) |
 | finance | none | The application deploys from its own repository |
 | cs-test | same as coreservices | Throwaway copy |
+
+Every Docker host also runs a cAdvisor container (`cadvisor-exporter`) and every guest node_exporter for the monitoring guest. The live Compose project names on coreservices are `services` (Jellyfin, Calibre-Web, Plex, Traefik, the Portainer agent) and `immich`, which differ from the repository's project names. The old Grafana and cAdvisor there were retired when monitoring-01 took over.
 
 Plex was retired. `Containarr/` holds a separate arr stack with its own Traefik. `CoreServices/` holds the older hand-built compose files.
 

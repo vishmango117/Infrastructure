@@ -42,3 +42,9 @@
     proto: tcp
     from_ip: "{{ monitoring_source_address }}"
     comment: node-exporter
+
+- name: Limit the node_exporter port where ufw is off
+  ansible.builtin.include_tasks: exporter_firewall.yml
+  vars:
+    exporter_fw_port: "{{ baseline_node_exporter_port }}"
+    exporter_fw_name: node-exporter

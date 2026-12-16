@@ -19,7 +19,8 @@ Every Role below is managed by Terraform except the NAS, which has its own chang
 | bastion (jumpbox) | Standard VM | `bastion` | cloud-init | yes (created, second node) | Baseline |
 | remote-access | Standard VM (Live) | `remote-access` | older | yes (imported) | yes |
 | finance | Standard VM | `finance` | cloud-init | yes (rebuilt from the Golden image) | Baseline and Docker |
-| k3s-main | 3 Standard VMs (one control plane, two workers) | `k3s-main` | cloud-init | yes (created) | yes |
+| k3s-main | 3 Standard VMs (one control plane, two workers); all stopped, start at boot off | `k3s-main` | cloud-init | yes (created) | yes |
+| monitoring | Standard VM (`monitoring-01`, 2 cores, 2 GiB, 32 GB, second node) | `monitoring` | cloud-init | yes (created) | Baseline, Docker, `observability` project |
 | controller | Standard VM (Live) | `controller` | older | yes (imported) | Baseline only |
 | data-platform | Standard VM (Live) | `data-platform` | older | yes (imported) | Baseline only |
 | dev-sandbox | Standard VM (Live) | `dev-sandbox` | older | yes (imported) | Baseline only |

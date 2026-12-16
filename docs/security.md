@@ -11,6 +11,12 @@
 - The pre-commit and commit-msg hooks and CI run gitleaks; run `scripts/scan-text.sh` on issue and comment text before posting.
 - Rotate credentials after suspected exposure.
 
+## Monitoring
+- Exporters answer only the monitoring guest: node_exporter (9100) and cAdvisor (9338) are allowed from `monitoring_source_address` by `ufw`, or by an iptables rule installed by the same roles where `ufw` is inactive (the controller and coreservices). Container metrics show container names and Compose project names, so they are not left open to the LAN.
+- Prometheus and its exporters on `monitoring-01` listen on 127.0.0.1. Grafana (port 3000) is the only LAN entry, restricted to `monitoring_grafana_allowed_from`, with a login and no anonymous access. The admin password is `grafana_admin_password` in the gitignored `group_vars/monitoring/private.yml`.
+- The Proxmox exporter uses a token with the read-only `PVEAuditor` role, the PBS exporter a token with `Audit` only; neither can change anything. Both live in the same gitignored file. Grafana is plain HTTP on the LAN until the Keycloak and TLS follow-up.
+- A guest-side `observer` account and the Hermes responder are a later change (`homelab-alerting-responder`).
+
 ## Patch management
 Record supported versions, update cadence, maintenance windows, and rollback strategy.
 

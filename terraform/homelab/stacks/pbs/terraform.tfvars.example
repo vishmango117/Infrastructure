@@ -3,12 +3,12 @@ pm_endpoint  = "https://pve.example.invalid:8006/"
 pm_api_token = "user@realm!token-name=00000000-0000-0000-0000-000000000000"
 
 node_name      = "second-node"
-vm_id          = 120
+vm_id          = 0
 name           = "pbs-01"
-template_vm_id = 9100
+template_vm_id = 0 # the Debian Golden image template on that node
 usb_mapping    = "pbs-4tb"
 
-mac_address     = "BC:24:11:00:00:01"
+mac_address     = null # Proxmox generates one
 ipv4_address    = "198.51.100.210/24"
 ipv4_gateway    = "198.51.100.1"
 ssh_public_keys = ["ssh-ed25519 AAAA... pbs-role"]

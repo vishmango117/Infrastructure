@@ -3,7 +3,6 @@ compose_services_projects:
   - routing
   - coreservices
   - photo
-  - monitoring
 media_mounts_shares:
   - name: Movies
     server_path: Movies

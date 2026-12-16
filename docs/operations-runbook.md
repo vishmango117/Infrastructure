@@ -4,7 +4,7 @@
 - Review host and service health.
 - Review backup job results and capacity thresholds.
 - Review security updates and relevant alerts.
-- Confirm monitoring and alert delivery are functioning.
+- Confirm monitoring and alert delivery are functioning. Open the Grafana Homelab Overview (`http://grafana.<domain>:3000`): tier 1 tiles green, nothing red, the DNS pair up, and no node near its memory or swap limit (see `docs/monitoring.md`). Grey tiles are guests that are off by design.
 
 ## Two-node cluster and quorum
 - The cluster has two nodes, so quorum is 2 of 2. With one node down, the survivor refuses to create, start-from-API or migrate guests (`cluster not ready - no quorum?`) and its web UI is read-only for cluster state. Guests already running on the surviving node keep running.

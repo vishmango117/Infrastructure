@@ -48,3 +48,11 @@
     proto: tcp
     from_ip: "{{ monitoring_source_address }}"
     comment: cadvisor
+
+- name: Limit the cAdvisor port where ufw is off
+  ansible.builtin.include_role:
+    name: baseline
+    tasks_from: exporter_firewall
+  vars:
+    exporter_fw_port: "{{ docker_cadvisor_port }}"
+    exporter_fw_name: cadvisor
