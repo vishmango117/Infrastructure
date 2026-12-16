@@ -30,7 +30,25 @@ observability_dns_probe_name: rocinante
 # The Proxmox and PBS exporters start only once their read-only tokens are filled in (private.yml).
 observability_pve_enabled: "{{ (monitoring_pve_token_value | default('replace-me')) not in ['', 'replace-me'] }}"
 observability_pbs_enabled: "{{ (monitoring_pbs_token_value | default('replace-me')) not in ['', 'replace-me'] }}"
+observability_node_exporter_image: prom/node-exporter:v1.13.1
+# The systemd collector feeds the "Failed systemd units" panel; it needs the AppArmor relaxation noted in the template.
+observability_node_exporter_systemd: true
 observability_alertmanager_image: prom/alertmanager:v0.35.1
 # Alert delivery switches on once the owner's credentials are set in group_vars/monitoring/private.yml.
 observability_telegram_enabled: "{{ (monitoring_telegram_bot_token | default('replace-me')) not in ['', 'replace-me'] and (monitoring_telegram_chat_id | default('')) | string not in ['', 'replace-me'] }}"
 observability_heartbeat_enabled: "{{ (monitoring_heartbeat_url | default('replace-me')) not in ['', 'replace-me'] }}"
+
+# traefik project: the standard reverse proxy of every service guest (docs/guides/Guide-Docker-and-Compose.md).
+traefik_image: traefik:v3.7
+# true requests staging certificates (untrusted by browsers) to prove the DNS challenge first.
+traefik_acme_staging: false
+# Contact address for Let's Encrypt, from the gitignored group_vars/all/private.yml.
+compose_services_acme_email: ""
+# Routes this guest publishes through Traefik. HTTP: {name, hosts: [label], backend: "http://127.0.0.1:3000"}.
+# TCP: {name, protocol: tcp, listen: 2222, backend: "127.0.0.1:22"}. See templates/traefik/dynamic.yml.j2.
+compose_services_routes: []
+# Projects that already include a reverse proxy. A guest running other projects without one gets a warning.
+compose_services_proxy_projects: [traefik, routing, routing_dns, routing_cloudflare, coreservices]
+# Set true, with a reason in the host's vars, for a guest that must not have one.
+compose_services_proxy_exempt: false
+

@@ -2,7 +2,7 @@
 
 One place that shows every Proxmox node, every guest and every user-facing service, split by virtual machine and by service. Built by the OpenSpec change `homelab-monitoring-foundation`; alerting follows in `homelab-alerting-responder`.
 
-Open it at `http://grafana.<domain>:3000` (or `http://monitoring-01.<domain>:3000`). Log in as `admin`; the password is `grafana_admin_password` in the gitignored `ansible/inventory/group_vars/monitoring/private.yml`. There is no anonymous access.
+Open it at `https://monitoring.<domain>` (or `https://grafana.<domain>`); a real Let's Encrypt certificate, served by Traefik on monitoring-01. Log in as `admin`; the password is `grafana_admin_password` in the gitignored `ansible/inventory/group_vars/monitoring/private.yml`. There is no anonymous access.
 
 ## Architecture
 
@@ -14,7 +14,8 @@ Open it at `http://grafana.<domain>:3000` (or `http://monitoring-01.<domain>:300
   |  blackbox     127.0.0.1:9115   ICMP / HTTP / TCP / DNS probes from the catalog |
   |  pve-exporter 127.0.0.1:9221   both Proxmox nodes (starts once its token is set)|
   |  pbs-exporter 127.0.0.1:10019  backup server (starts once its token is set)    |
-  |  Grafana      0.0.0.0:3000     ufw: LAN only; login required                   |
+  |  Traefik      :80/:443         ufw: LAN + tailnet; HTTPS -> Grafana 127.0.0.1  |
+  |  Grafana      127.0.0.1:3000   login required, loopback only                   |
   +-------|-----------------------------------------------------------------------+
           | scrapes leave from monitoring-01's own address, the only source the exporters accept
           v
@@ -66,7 +67,8 @@ Tiers (owner ranking, 2026-12-15): tier 1 is the DNS service, both Proxmox nodes
 |---|---|---|
 | 9100 | node_exporter on every Standard VM | `monitoring_source_address` only |
 | 9338 | cAdvisor on every Docker host | `monitoring_source_address` only |
-| 3000 | Grafana on monitoring-01 | `monitoring_grafana_allowed_from` (the LAN) and the tailnet (`100.64.0.0/10`) |
+| 80, 443 | Traefik on monitoring-01 (80 redirects to 443; 443 serves Grafana) | `monitoring_grafana_allowed_from` (the LAN) and the tailnet (`100.64.0.0/10`) |
+| 3000 | Grafana on monitoring-01 | 127.0.0.1 only |
 | 22 | SSH on monitoring-01 | the LAN and the tailnet |
 | 9090, 9115, 9221, 10019 | Prometheus and exporters on monitoring-01 | 127.0.0.1 only |
 
@@ -74,7 +76,7 @@ Tiers (owner ranking, 2026-12-15): tier 1 is the DNS service, both Proxmox nodes
 
 monitoring-01 is on the tailnet (tag `tag:homelab`, joined with the `tailscale` role like the other service guests), so Grafana works away from home with no tunnel:
 
-- `http://monitoring-01.<tailnet>.ts.net:3000` works from any tailnet device, with no DNS setup.
+- `https://monitoring.<domain>` works from any tailnet device once Split DNS for the home domain points at the resolvers' tailnet addresses (tailnet admin console, DNS page, restricted to the domain). Away from home, turn Tailscale on; at home nothing is needed.
 - `monitoring`, `grafana` and `monitoring-01` under the home domain carry a tailnet address in the DNS masterlist. A tailnet caller of the resolvers gets the tailnet address and a LAN caller gets the LAN address. A device only uses the home names once it sends that domain to the resolvers: router DHCP at home, tailnet Split DNS away (an owner step in the tailnet admin console).
 
 The cAdvisor port was chosen on 2026-12-15 from the listening ports on every reachable Docker host (coreservices, both DNS resolvers, meridian, ai-sandbox-01, ai-sandbox-03, monitoring-01). 8080 is taken on coreservices and ai-sandbox-03, and 9100 on coreservices (the old Grafana, until it is retired). 9338 was free on all of them. The game, remote-access and Hermes guests were off and were not checked; check them before starting them with cAdvisor enabled (`ss -ltn | grep 9338`).
@@ -118,5 +120,12 @@ Any token with the `PVEAuditor` role works (the exporter's token does). `PVE_USE
 ## Rollback
 
 - Remove the guest: `terraform destroy` in `terraform/homelab/stacks/monitoring`, remove `monitoring` from `ROLE_GROUPS` and the host from `hosts.yml`.
-- Remove the exporters: set `baseline_node_exporter_enabled: false` and `docker_cadvisor_enabled: false` (group or host vars), then `apt remove prometheus-node-exporter`, `docker rm -f cadvisor-exporter` and delete the `node-exporter` and `cadvisor` ufw rules.
+- Remove the exporters: set `baseline_node_exporter_enabled: false` and `docker_cadvisor_enabled: false` (group or host vars), then `apt remove prometheus-node-exporter` (on monitoring-01, where it runs as the `node-exporter` container, remove that service from the observability project instead), `docker rm -f cadvisor-exporter` and delete the `node-exporter` and `cadvisor` ufw rules.
 - Start k3s again: see `docs/guides/Guide-K3s.md`.
+
+## Containers only on monitoring-01
+
+Every application service on monitoring-01 is a container: Traefik (project `traefik`), Prometheus, Alertmanager, Grafana, blackbox, cAdvisor and node_exporter (project `observability`). Only the operating system's own services run natively: Docker, SSH, chrony, fail2ban, the Proxmox guest agent, Tailscale and the resolver. `baseline_node_exporter_mode: container` (group vars) removes the apt package and the role starts the `node-exporter` service instead; other guests stay `native`.
+
+The container runs read-only with no capabilities. The systemd collector needs Docker's AppArmor profile relaxed for that one container (the profile blocks its D-Bus call), controlled by `observability_node_exporter_systemd`; set it to `false` to drop both the collector and the relaxation, at the cost of the "Failed systemd units" panel for this guest.
+

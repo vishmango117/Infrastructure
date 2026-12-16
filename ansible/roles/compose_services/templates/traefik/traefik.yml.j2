@@ -1,0 +1,44 @@
+# Managed by Ansible (compose_services role). Traefik static configuration.
+# Certificates: a Let's Encrypt wildcard for the home domain by Cloudflare DNS challenge (the same shape as the
+# resolvers): main = the apex, sans = *.apex. Nothing is published; only the DNS TXT challenge record is.
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false
+
+log:
+  level: INFO
+
+entryPoints:
+  web:
+    address: ":80"
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+  websecure:
+    address: ":443"
+{% for r in compose_services_routes | selectattr('protocol', 'defined') | selectattr('protocol', 'equalto', 'tcp') %}
+  tcp-{{ r.listen }}:
+    address: ":{{ r.listen }}"
+{% endfor %}
+
+providers:
+  file:
+    directory: /dynamic
+    watch: true
+
+certificatesResolvers:
+  cloudflare:
+    acme:
+      email: {{ compose_services_acme_email }}
+      storage: /acme.json
+{% if traefik_acme_staging | bool %}
+      # Staging certificates are not trusted by browsers; used to prove the DNS challenge without spending the weekly limit.
+      caServer: https://acme-staging-v02.api.letsencrypt.org/directory
+{% endif %}
+      dnsChallenge:
+        provider: cloudflare
+        resolvers:
+          - "1.1.1.1:53"
+          - "1.0.0.1:53"

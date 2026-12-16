@@ -49,7 +49,8 @@ monitoring_services:
   - {name: jellyfin, check: http, target: rocinante, port: 8096, path: /health, expect: up, tier: 3, vm: Rocinante-MediaServices, node: pve, stack: services}
   - {name: calibre-web, check: https, target: books, hostname: books, valid: [200, 301, 302], expect: up, tier: 3, vm: Rocinante-MediaServices, node: pve, stack: services}
   - {name: immich, check: http, target: rocinante, port: 2283, path: /api/server/ping, expect: up, tier: 3, vm: Rocinante-MediaServices, node: pve, stack: immich}
-  - {name: grafana, check: http, target: monitoring-01, port: 3000, path: /api/health, expect: up, tier: 3, vm: monitoring-01, node: mcrnpve, stack: observability}
+  - {name: grafana, check: https, target: monitoring-01, hostname: monitoring, path: /api/health, expect: up, tier: 3, vm: monitoring-01, node: mcrnpve, stack: observability}
+  - {name: traefik-monitoring-01, check: tcp, target: monitoring-01, port: 443, expect: up, tier: 2, vm: monitoring-01, node: mcrnpve, stack: traefik}
   - {name: model-gateway, check: http, target: strata, port: 8080, valid: [200, 301, 302], expect: up, tier: 3, vm: SOM-Analytics-PC, stack: ""}
   - {name: minecraft, check: tcp, target: guanshiyin, port: 25564, expect: stopped, tier: 3, vm: Guanshiyin-GameServers, node: pve, stack: games}
   - {name: satisfactory, check: tcp, target: guanshiyin, port: 7777, expect: stopped, tier: 3, vm: Guanshiyin-GameServers, node: pve, stack: games}

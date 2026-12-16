@@ -8,32 +8,54 @@
     fail_msg: Set monitoring_source_address in the gitignored group_vars/all/private.yml, or set baseline_node_exporter_enabled to false.
     quiet: true
 
-- name: Install node_exporter
-  ansible.builtin.apt:
-    name: prometheus-node-exporter
-    state: present
-    install_recommends: false
-    update_cache: true
-    cache_valid_time: 3600
+- name: Native node_exporter (mode native)
+  when: baseline_node_exporter_mode | default('native') == 'native'
+  block:
+    - name: Install node_exporter
+      ansible.builtin.apt:
+        name: prometheus-node-exporter
+        state: present
+        install_recommends: false
+        update_cache: true
+        cache_valid_time: 3600
 
-- name: Configure node_exporter (listen port and the systemd collector)
-  ansible.builtin.copy:
-    dest: /etc/default/prometheus-node-exporter
-    content: |
-      # Managed by Ansible (baseline role).
-      ARGS="--web.listen-address=:{{ baseline_node_exporter_port }} --collector.systemd"
-    owner: root
-    group: root
-    mode: "0644"
-  notify: Restart node_exporter
+    - name: Configure node_exporter (listen port and the systemd collector)
+      ansible.builtin.copy:
+        dest: /etc/default/prometheus-node-exporter
+        content: |
+          # Managed by Ansible (baseline role).
+          ARGS="--web.listen-address=:{{ baseline_node_exporter_port }} --collector.systemd"
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart node_exporter
 
-- name: Node exporter is enabled and running
-  ansible.builtin.service:
-    name: prometheus-node-exporter
-    state: started
-    enabled: true
-  # In check mode the package is not installed yet, so the service cannot exist.
-  ignore_errors: "{{ ansible_check_mode }}"
+    - name: Node exporter is enabled and running
+      ansible.builtin.service:
+        name: prometheus-node-exporter
+        state: started
+        enabled: true
+      # In check mode the package is not installed yet, so the service cannot exist.
+      ignore_errors: "{{ ansible_check_mode }}"
+
+
+# In container mode the exporter is the `node-exporter` service of the observability Compose project, on the
+# same port, so the native one must go first (the port is taken otherwise).
+- name: Native node_exporter is stopped and removed (mode container)
+  when: baseline_node_exporter_mode | default('native') == 'container'
+  block:
+    - name: Stop and disable the node_exporter unit
+      ansible.builtin.service:
+        name: prometheus-node-exporter
+        state: stopped
+        enabled: false
+      failed_when: false
+    - name: Remove the node_exporter package and its defaults file
+      ansible.builtin.apt:
+        name: prometheus-node-exporter
+        state: absent
+        purge: true
+        autoremove: true
 
 - name: Allow the monitoring guest to scrape node_exporter
   community.general.ufw:

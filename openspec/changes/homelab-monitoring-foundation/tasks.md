@@ -51,6 +51,15 @@
 
 - [x] 8.1 Update `docs/ansible.md` (role map, new variables, retired project), `docs/service-catalog.md` (monitoring rows, Grafana moved), `docs/proxmox-inventory.md` (`monitoring` row, k3s stopped), `docs/security.md` (exporter exposure, read-only tokens, Grafana login), `docs/operations-runbook.md` (checking the dashboards), `docs/guides/Guide-Home-Services.md` and `docs/guides/Guide-K3s.md`. In the vault update `Architecture/` (diagram and the monitoring note), add `Decisions/Decision-Homelab-Monitoring.md` with status, task count and the decision record, update `Infrastructure/Work-Tracking.md`, and run the vault export. Verify no repository doc names a real VM ID, MAC or address and the vault notes hold none either.
 
+## 9. Reverse proxy, tailnet and containers (added during apply, owner request 2026-12-16)
+
+- [x] 9.1 Join monitoring-01 to the tailnet with the `tailscale` role (tag `tag:homelab`); give `monitoring`, `grafana` and `monitoring-01` a tailnet address in the DNS masterlist and roll the resolvers out one at a time.
+- [x] 9.2 Make Traefik a standard `compose_services` project: static config, file-provider routes from `compose_services_routes` (HTTP and TCP), a shared Cloudflare token variable, and a warning for guests with Compose projects and no proxy.
+- [x] 9.3 Deploy Traefik on monitoring-01, prove the DNS challenge on Let's Encrypt staging, then issue the real wildcard certificate; Grafana is served on 443 and its port 3000 is closed (loopback only, probes and firewall moved).
+- [x] 9.4 Run node_exporter as a container on monitoring-01 (`baseline_node_exporter_mode: container`), remove the native package, verify metric parity including the systemd collector.
+- [x] 9.5 Document the convention (`Guide-Docker-and-Compose.md`, `monitoring.md`) and update the Decision note and Access-Links in the vault.
+- [ ] 9.6 Owner: Split DNS for the home domain in the tailnet admin console (done 2026-12-16), then confirm the name opens from the Mac after a DNS cache flush.
+
 ## Workflow follow-up
 
 - Start `homelab-alerting-responder` once task 6.2 passes; it reads the recording rules from task 5.4.

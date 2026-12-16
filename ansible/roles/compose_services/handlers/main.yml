@@ -26,6 +26,12 @@
   failed_when: false
   changed_when: compose_services_am_reload.status == 200
 
+- name: Restart Traefik
+  ansible.builtin.command: docker restart traefik
+  register: compose_services_traefik_restart
+  failed_when: false
+  changed_when: compose_services_traefik_restart.rc == 0
+
 - name: Restart Grafana
   community.docker.docker_compose_v2:
     project_src: "{{ compose_services_root }}/observability"

@@ -34,3 +34,6 @@ baseline_ssh_from: any
 # monitoring_source_address (gitignored group_vars/all/private.yml). Set false per host to opt out.
 baseline_node_exporter_enabled: true
 baseline_node_exporter_port: 9100
+# native: apt package and systemd unit. container: node_exporter runs in the guest's observability Compose
+# project (docker host guests that must run no native services, e.g. monitoring-01) and the package is removed.
+baseline_node_exporter_mode: native

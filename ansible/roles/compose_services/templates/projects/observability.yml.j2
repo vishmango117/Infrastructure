@@ -1,6 +1,6 @@
 {#- Managed by Ansible (compose_services role). The monitoring stack (docs/monitoring.md).
     Every service uses host networking: scrapes then leave from the guest's own address, which is the
-    only source the exporters accept, and ufw governs the one port opened to the LAN (Grafana).
+    only source the exporters accept. Traefik (project traefik) is the one way in, on 443.
     Prometheus and the exporters listen on 127.0.0.1 only. Secrets come from ./.env (compose_services_env). -#}
 # Managed by Ansible (compose_services role). Monitoring stack: see docs/monitoring.md.
 services:
@@ -35,6 +35,35 @@ services:
       - --web.listen-address=127.0.0.1:9115
     volumes:
       - ./config/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+
+{% if baseline_node_exporter_mode | default('native') == 'container' %}
+  node-exporter:
+    image: {{ observability_node_exporter_image }}
+    container_name: node-exporter
+    network_mode: host
+    pid: host
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+{% if observability_node_exporter_systemd | bool %}
+      # Docker's default AppArmor profile blocks the D-Bus call the systemd collector makes; this one container
+      # runs without it (still read-only, no capabilities). Set observability_node_exporter_systemd: false to drop both.
+      - apparmor=unconfined
+{% endif %}
+    command:
+      - --path.rootfs=/host
+      - --web.listen-address=:{{ baseline_node_exporter_port | default(9100) }}
+{% if observability_node_exporter_systemd | bool %}
+      - --collector.systemd
+{% endif %}
+    volumes:
+      - /:/host:ro,rslave
+{% if observability_node_exporter_systemd | bool %}
+      - /run/dbus/system_bus_socket:/var/run/dbus/system_bus_socket:ro
+{% endif %}
+{% endif %}
 
   alertmanager:
     image: {{ observability_alertmanager_image }}
@@ -91,7 +120,12 @@ services:
     restart: unless-stopped
     user: "472"
     environment:
+      # Listens on the loopback only: Traefik (443) is the way in.
+      GF_SERVER_HTTP_ADDR: 127.0.0.1
       GF_SERVER_HTTP_PORT: "3000"
+      # Behind Traefik the public name is the https one; it is what Grafana puts in redirects and links.
+      GF_SERVER_DOMAIN: {{ compose_services_host_label }}.{{ compose_services_domain }}
+      GF_SERVER_ROOT_URL: https://{{ compose_services_host_label }}.{{ compose_services_domain }}/
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD}
       GF_AUTH_ANONYMOUS_ENABLED: "false"

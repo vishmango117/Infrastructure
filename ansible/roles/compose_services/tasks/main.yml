@@ -63,6 +63,21 @@
   loop: "{{ compose_services_networks }}"
   when: not ansible_check_mode
 
+- name: Warn when a service guest has no reverse proxy
+  ansible.builtin.debug:
+    msg: >-
+      {{ inventory_hostname }} runs Compose projects but none of {{ compose_services_proxy_projects }}.
+      Add `traefik` to compose_services_projects and its web or TCP services to compose_services_routes,
+      or set compose_services_proxy_exempt: true with the reason (docs/guides/Guide-Docker-and-Compose.md).
+  when:
+    - compose_services_projects | length > 0
+    - not (compose_services_proxy_exempt | bool)
+    - compose_services_projects | intersect(compose_services_proxy_projects) | length == 0
+
+- name: Traefik config from compose_services_routes
+  ansible.builtin.include_tasks: traefik.yml
+  when: "'traefik' in compose_services_projects"
+
 - name: Observability config from the service catalog
   ansible.builtin.include_tasks: observability.yml
   when: "'observability' in compose_services_projects"

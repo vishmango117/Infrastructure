@@ -2,6 +2,18 @@
 # monitoring-01 (homelab-monitoring-foundation). See docs/monitoring.md.
 compose_services_projects:
   - observability
+  - traefik
+
+# No native services on this guest: node_exporter runs in the observability project too.
+baseline_node_exporter_mode: container
+
+# The home name is <label>.<domain>; the guest's inventory name has an underscore, which a certificate cannot carry.
+compose_services_host_label: monitoring
+
+# Standard reverse proxy (docs/guides/Guide-Docker-and-Compose.md): Grafana is published on 443 as
+# monitoring.<domain> and grafana.<domain>. Grafana itself listens on 127.0.0.1:3000 only.
+compose_services_routes:
+  - {name: grafana, hosts: [monitoring, grafana], backend: "http://127.0.0.1:3000"}
 
 # Secrets are named here and filled from the gitignored private.yml in this folder.
 compose_services_env:
@@ -14,11 +26,16 @@ compose_services_env:
     PBS_USERNAME: "{{ (monitoring_pbs_token_id | default('')).split('!')[0] }}"
     PBS_API_TOKEN_NAME: "{{ (monitoring_pbs_token_id | default('!')).split('!')[-1] }}"
     PBS_API_TOKEN: "{{ monitoring_pbs_token_value | default('') }}"
+  traefik:
+    CF_DNS_API_TOKEN: "{{ cloudflare_dns_api_token }}"
 
-# Grafana is the one port open to the LAN. The source range is private (private.yml in this folder).
+# Traefik (80 redirects, 443 serves) is the only service port open. The LAN range is private (private.yml in this folder);
+# the tailnet range is Tailscale's own. Grafana listens on the loopback and is reached through Traefik.
 baseline_ufw_rules:
-  - {port: "3000", proto: tcp, from_ip: "{{ monitoring_grafana_allowed_from }}", comment: grafana}
   # Tailscale accepts tailnet traffic before ufw does; these rules state the intent and keep it
   # working if that ever changes (docs/guides/Guide-Tailscale.md).
   - {port: "22", proto: tcp, from_ip: "100.64.0.0/10", comment: "ssh tailnet"}
-  - {port: "3000", proto: tcp, from_ip: "100.64.0.0/10", comment: "grafana tailnet"}
+  - {port: "80", proto: tcp, from_ip: "{{ monitoring_grafana_allowed_from }}", comment: "traefik http (redirect)"}
+  - {port: "443", proto: tcp, from_ip: "{{ monitoring_grafana_allowed_from }}", comment: "traefik https lan"}
+  - {port: "80", proto: tcp, from_ip: "100.64.0.0/10", comment: "traefik http tailnet"}
+  - {port: "443", proto: tcp, from_ip: "100.64.0.0/10", comment: "traefik https tailnet"}

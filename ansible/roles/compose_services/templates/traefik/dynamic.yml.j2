@@ -1,0 +1,47 @@
+# Managed by Ansible (compose_services role). Routes of this guest, from compose_services_routes.
+#   HTTP route: {name, hosts: [<label>, ...], backend: "http://127.0.0.1:<port>"}   (label + the home domain = the name)
+#   TCP route:  {name, protocol: tcp, listen: <port>, backend: "127.0.0.1:<port>"}  (plain TCP on its own entry point)
+{% set http_routes = compose_services_routes | rejectattr('protocol', 'defined') | list + compose_services_routes | selectattr('protocol', 'defined') | selectattr('protocol', 'equalto', 'http') | list %}
+{% set tcp_routes = compose_services_routes | selectattr('protocol', 'defined') | selectattr('protocol', 'equalto', 'tcp') | list %}
+{% if http_routes %}
+http:
+  routers:
+{% for r in http_routes %}
+    {{ r.name }}:
+      entryPoints: [websecure]
+      rule: "{% for h in r.hosts %}Host(`{{ h }}.{{ compose_services_domain }}`){% if not loop.last %} || {% endif %}{% endfor %}"
+      service: {{ r.name }}
+      tls:
+        certResolver: cloudflare
+        domains:
+          - main: "{{ compose_services_domain }}"
+            sans: ["*.{{ compose_services_domain }}"]
+{% endfor %}
+  services:
+{% for r in http_routes %}
+    {{ r.name }}:
+      loadBalancer:
+        servers:
+          - url: "{{ r.backend }}"
+{% endfor %}
+{% endif %}
+{% if tcp_routes %}
+tcp:
+  routers:
+{% for r in tcp_routes %}
+    {{ r.name }}:
+      entryPoints: [tcp-{{ r.listen }}]
+      rule: "HostSNI(`*`)"
+      service: {{ r.name }}
+{% endfor %}
+  services:
+{% for r in tcp_routes %}
+    {{ r.name }}:
+      loadBalancer:
+        servers:
+          - address: "{{ r.backend }}"
+{% endfor %}
+{% endif %}
+{% if not http_routes and not tcp_routes %}
+# No routes yet: add entries to compose_services_routes.
+{% endif %}

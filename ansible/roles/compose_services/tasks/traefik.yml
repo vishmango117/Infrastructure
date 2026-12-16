@@ -1,0 +1,62 @@
+---
+# Traefik static config, routes and the certificate store (compose_services_projects contains `traefik`).
+- name: Refuse to deploy Traefik without its certificate inputs
+  ansible.builtin.assert:
+    that:
+      - compose_services_acme_email | length > 0
+      - (compose_services_env.traefik.CF_DNS_API_TOKEN | default('')) | length > 0
+    fail_msg: >-
+      Set compose_services_acme_email and compose_services_env.traefik.CF_DNS_API_TOKEN in the gitignored private vars
+      (Cloudflare token: Zone DNS Edit and Zone Read on the home domain's zone, nothing else).
+    quiet: true
+
+- name: Traefik directories
+  ansible.builtin.file:
+    path: "{{ compose_services_root }}/traefik/{{ item }}"
+    state: directory
+    owner: "{{ compose_services_owner }}"
+    group: "{{ compose_services_owner }}"
+    mode: "0755"
+  loop: [config, config/dynamic]
+
+# Traefik refuses an acme.json that is readable by others; created empty once, never overwritten.
+# Owned by root: the container runs as root with every capability dropped, so it cannot read a 0600
+# file of another user (no DAC override). Only Traefik uses this file.
+- name: Certificate store exists with mode 0600
+  ansible.builtin.copy:
+    content: ""
+    dest: "{{ compose_services_root }}/traefik/config/acme.json"
+    force: false
+    owner: root
+    group: root
+    mode: "0600"
+
+# `copy` with force: false skips an existing file entirely, ownership included, so set it explicitly.
+- name: Certificate store belongs to root
+  ansible.builtin.file:
+    path: "{{ compose_services_root }}/traefik/config/acme.json"
+    state: file
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Restart Traefik
+
+# Written in place (unsafe_writes): single-file bind mounts keep the old inode when a file is replaced.
+- name: Traefik static configuration
+  ansible.builtin.template:
+    src: traefik/traefik.yml.j2
+    dest: "{{ compose_services_root }}/traefik/config/traefik.yml"
+    owner: "{{ compose_services_owner }}"
+    group: "{{ compose_services_owner }}"
+    mode: "0644"
+    unsafe_writes: true
+  notify: Restart Traefik
+
+- name: Traefik routes (picked up without a restart)
+  ansible.builtin.template:
+    src: traefik/dynamic.yml.j2
+    dest: "{{ compose_services_root }}/traefik/config/dynamic/routes.yml"
+    owner: "{{ compose_services_owner }}"
+    group: "{{ compose_services_owner }}"
+    mode: "0644"
+    unsafe_writes: true
