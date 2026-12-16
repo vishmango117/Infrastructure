@@ -29,3 +29,8 @@ baseline_fail2ban_bantime: 1h
 baseline_ssh_rule: limit
 # Source CIDR for the SSH rule; 'any' keeps the existing estate behaviour.
 baseline_ssh_from: any
+
+# node_exporter for the monitoring guest (docs/monitoring.md). The port is open only to
+# monitoring_source_address (gitignored group_vars/all/private.yml). Set false per host to opt out.
+baseline_node_exporter_enabled: true
+baseline_node_exporter_port: 9100

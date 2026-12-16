@@ -1,0 +1,28 @@
+---
+- name: Reload Prometheus
+  ansible.builtin.uri:
+    url: http://127.0.0.1:9090/-/reload
+    method: POST
+    status_code: [200]
+  register: compose_services_prom_reload
+  failed_when: false
+  changed_when: compose_services_prom_reload.status == 200
+
+- name: Reload blackbox
+  ansible.builtin.uri:
+    url: http://127.0.0.1:9115/-/reload
+    method: POST
+    status_code: [200]
+  register: compose_services_bb_reload
+  failed_when: false
+  changed_when: compose_services_bb_reload.status == 200
+
+- name: Restart Grafana
+  community.docker.docker_compose_v2:
+    project_src: "{{ compose_services_root }}/observability"
+    files:
+      - compose.yml
+    services:
+      - grafana
+    state: restarted
+  ignore_errors: "{{ ansible_check_mode }}"

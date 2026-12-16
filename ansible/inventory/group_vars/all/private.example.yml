@@ -59,3 +59,7 @@ rakazo_signup_allowlist: "" # leave empty: a nonempty list needs SMTP email deli
 
 # Tailscale single-use auth key (admin console > Settings > Keys). Used only on first join.
 tailscale_auth_key: "replace-me"
+
+# Address of the monitoring guest (monitoring-01). node_exporter (baseline) and cAdvisor (docker)
+# accept scrapes from this address only. See docs/monitoring.md.
+monitoring_source_address: "198.51.100.205"

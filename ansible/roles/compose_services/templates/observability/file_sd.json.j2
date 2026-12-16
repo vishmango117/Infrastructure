@@ -1,0 +1,36 @@
+{#- Prometheus file_sd target lists rendered from the service catalog. `item` is the file name.
+    Addresses come from observability_address_map (built in tasks/observability.yml), never from the
+    catalog itself. -#}
+{%- set out = [] -%}
+{%- if item in ['probes_tier1.json', 'probes.json'] -%}
+{%-   for e in observability_probe_entries -%}
+{%-     if (item == 'probes_tier1.json') == (e.tier | int == 1) -%}
+{%-       set ip = observability_address_map[e.target] -%}
+{%-       set port = e.port | default(none) -%}
+{%-       if e.check == 'icmp' -%}{%- set target = ip -%}{%- set module = 'icmp' -%}
+{%-       elif e.check == 'tcp' -%}{%- set target = ip ~ ':' ~ port -%}{%- set module = 'tcp_connect' -%}
+{%-       elif e.check == 'dns' -%}{%- set target = ip ~ ':53' -%}{%- set module = 'dns_internal' -%}
+{%-       else -%}
+{%-         set target = e.check ~ '://' ~ ip ~ ((':' ~ port) if port else '') ~ (e.path | default('/')) -%}
+{%-         set module = 'http_reachable' if e.valid is defined else 'http_2xx' -%}
+{%-       endif -%}
+{%-       set labels = {'__param_module': module, 'name': e.name, 'kind': e.kind, 'vm': e.vm,
+                        'stack': e.stack | default(''), 'tier': e.tier | string, 'expect': e.expect,
+                        'pair': e.pair | default(''), 'check': e.check} -%}
+{%-       if e.hostname is defined -%}
+{%-         set _ = labels.update({'__param_hostname': e.hostname ~ '.' ~ compose_services_domain}) -%}
+{%-       endif -%}
+{%-       set _ = out.append({'targets': [target], 'labels': labels}) -%}
+{%-     endif -%}
+{%-   endfor -%}
+{%- else -%}
+{%-   set port = baseline_node_exporter_port | default(9100) if item == 'node.json' else docker_cadvisor_port | default(9338) -%}
+{%-   for m in observability_scrape_machines[item] -%}
+{%-     set hv = hostvars[m.inventory] -%}
+{%-     set _ = out.append({'targets': [hv.ansible_host ~ ':' ~ port],
+                            'labels': {'machine': m.name, 'vm': m.vm, 'node': hv.proxmox_node | default(''),
+                                       'role': (hv.group_names | reject('in', ['standard_vms', 'live_vms']) | list | first | default('')),
+                                       'tier': m.tier | string}}) -%}
+{%-   endfor -%}
+{%- endif -%}
+{{ out | to_nice_json }}

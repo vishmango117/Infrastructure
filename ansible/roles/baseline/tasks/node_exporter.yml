@@ -1,0 +1,44 @@
+---
+# node_exporter for the monitoring guest (docs/monitoring.md). Included from main.yml with the tag
+# node_exporter, so it can be rolled out alone: --tags node_exporter skips the apt upgrade and every
+# other Baseline task on Live VMs.
+- name: Refuse to open the exporter without a monitoring source
+  ansible.builtin.assert:
+    that: (monitoring_source_address | default('')) | length > 0
+    fail_msg: Set monitoring_source_address in the gitignored group_vars/all/private.yml, or set baseline_node_exporter_enabled to false.
+    quiet: true
+
+- name: Install node_exporter
+  ansible.builtin.apt:
+    name: prometheus-node-exporter
+    state: present
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Configure node_exporter (listen port and the systemd collector)
+  ansible.builtin.copy:
+    dest: /etc/default/prometheus-node-exporter
+    content: |
+      # Managed by Ansible (baseline role).
+      ARGS="--web.listen-address=:{{ baseline_node_exporter_port }} --collector.systemd"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart node_exporter
+
+- name: Node exporter is enabled and running
+  ansible.builtin.service:
+    name: prometheus-node-exporter
+    state: started
+    enabled: true
+  # In check mode the package is not installed yet, so the service cannot exist.
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Allow the monitoring guest to scrape node_exporter
+  community.general.ufw:
+    rule: allow
+    port: "{{ baseline_node_exporter_port | string }}"
+    proto: tcp
+    from_ip: "{{ monitoring_source_address }}"
+    comment: node-exporter

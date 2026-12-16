@@ -63,3 +63,11 @@
     state: started
     enabled: true
   ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Run cAdvisor for the monitoring guest
+  ansible.builtin.include_tasks:
+    file: cadvisor.yml
+    apply:
+      tags: [cadvisor]
+  when: docker_cadvisor_enabled | bool
+  tags: [cadvisor]

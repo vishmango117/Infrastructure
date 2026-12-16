@@ -1,0 +1,70 @@
+# promtool unit tests for homelab.rules.yml (homelab-monitoring-foundation task 5.4). Run on monitoring-01:
+#   cd /srv/services/observability && sudo docker run --rm -v "$PWD/config:/c:ro" -v "$PWD/tests:/t:ro" \
+#     --entrypoint promtool prom/prometheus:v3.17.0 test rules /t/homelab.rules_test.yml
+rule_files:
+  - /c/rules/homelab.rules.yml
+
+evaluation_interval: 30s
+
+tests:
+  # A service expected up that answers, and one that does not.
+  - interval: 30s
+    input_series:
+      - series: 'probe_success{name="immich", kind="service", expect="up", tier="3", pair=""}'
+        values: "1x10"
+      - series: 'probe_success{name="jellyfin", kind="service", expect="up", tier="3", pair=""}'
+        values: "0x10"
+    promql_expr_test:
+      - expr: homelab:target_state{name="immich"}
+        eval_time: 2m
+        exp_samples:
+          - labels: 'homelab:target_state{name="immich", kind="service", expect="up", tier="3", pair=""}'
+            value: 1
+      - expr: homelab:target_state{name="jellyfin"}
+        eval_time: 2m
+        exp_samples:
+          - labels: 'homelab:target_state{name="jellyfin", kind="service", expect="up", tier="3", pair=""}'
+            value: 0
+
+  # A guest stopped by design that is off, and one that answers anyway.
+  - interval: 30s
+    input_series:
+      - series: 'probe_success{name="w11", kind="machine", expect="stopped", tier="3", pair=""}'
+        values: "0x10"
+      - series: 'probe_success{name="barkeith", kind="machine", expect="stopped", tier="3", pair=""}'
+        values: "1x10"
+    promql_expr_test:
+      - expr: homelab:target_state{name="w11"}
+        eval_time: 2m
+        exp_samples:
+          - labels: 'homelab:target_state{name="w11", kind="machine", expect="stopped", tier="3", pair=""}'
+            value: 2
+      - expr: homelab:target_state{name="barkeith"}
+        eval_time: 2m
+        exp_samples:
+          - labels: 'homelab:target_state{name="barkeith", kind="machine", expect="stopped", tier="3", pair=""}'
+            value: 3
+
+  # DNS pair: both up, then one resolver down, then both down.
+  - interval: 30s
+    input_series:
+      - series: 'probe_success{name="dns-01", kind="service", expect="up", tier="2", pair="dns"}'
+        values: "1x4 0x4 0x4"
+      - series: 'probe_success{name="dns-02", kind="service", expect="up", tier="2", pair="dns"}'
+        values: "1x4 1x4 0x4"
+    promql_expr_test:
+      - expr: homelab:pair_state
+        eval_time: 1m
+        exp_samples:
+          - labels: 'homelab:pair_state{pair="dns", tier="1"}'
+            value: 2
+      - expr: homelab:pair_state
+        eval_time: 4m
+        exp_samples:
+          - labels: 'homelab:pair_state{pair="dns", tier="1"}'
+            value: 1
+      - expr: homelab:pair_state
+        eval_time: 6m30s
+        exp_samples:
+          - labels: 'homelab:pair_state{pair="dns", tier="1"}'
+            value: 0

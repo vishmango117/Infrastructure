@@ -1,0 +1,32 @@
+# Managed by Ansible (compose_services role). Service and machine state from the catalog probes.
+# homelab:target_state per probe:  0 down, 1 up, 2 off by design, 3 up but expected stopped.
+# homelab:pair_state per redundant pair:  2 up, 1 degraded, 0 down.
+# Dashboards read these; the alert rules of homelab-alerting-responder build on them.
+groups:
+  - name: homelab_state
+    rules:
+      - record: homelab:target_state
+        expr: |
+          probe_success{expect="up"}
+          or
+          (2 + probe_success{expect="stopped"})
+
+      # Every Proxmox guest with a `vm` label, so guests without an agent or probe appear in the views.
+      - record: homelab:guest_info
+        expr: label_replace(pve_guest_info{template!="1"}, "vm", "$1", "name", "(.+)")
+
+      - record: homelab:pair_members_up
+        expr: sum by (pair) (probe_success{pair!=""})
+
+      - record: homelab:pair_members
+        expr: count by (pair) (probe_success{pair!=""})
+
+{% for p in monitoring_pairs %}
+      - record: homelab:pair_state
+        expr: |
+          label_replace(
+            (homelab:pair_members_up{pair="{{ p.name }}"} == bool on (pair) homelab:pair_members{pair="{{ p.name }}"})
+            + on (pair)
+            (homelab:pair_members_up{pair="{{ p.name }}"} > bool 0),
+            "tier", "{{ p.tier }}", "", "")
+{% endfor %}

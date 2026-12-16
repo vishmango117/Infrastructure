@@ -63,6 +63,10 @@
   loop: "{{ compose_services_networks }}"
   when: not ansible_check_mode
 
+- name: Observability config from the service catalog
+  ansible.builtin.include_tasks: observability.yml
+  when: "'observability' in compose_services_projects"
+
 - name: Projects are up
   community.docker.docker_compose_v2:
     project_src: "{{ compose_services_root }}/{{ item }}"

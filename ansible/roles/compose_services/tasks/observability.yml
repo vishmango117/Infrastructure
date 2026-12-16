@@ -1,0 +1,155 @@
+---
+# The observability project's config (docs/monitoring.md). Included from main.yml before the projects
+# start, only when `observability` is in compose_services_projects.
+
+# --- Catalog validation (homelab-monitoring-foundation, task 5.2) ---------------------------------
+- name: Build the address map from the private DNS records and the extra addresses
+  ansible.builtin.set_fact:
+    observability_address_map: >-
+      {{ dict(observability_records | map(attribute='host') | zip(observability_records | map(attribute='lan_ip')))
+         | combine(monitoring_extra_addresses | default({})) }}
+  vars:
+    observability_records: >-
+      {{ ((hostvars[groups['dns'][0]].dns_custom_records | default([]))
+          + (hostvars[groups['dns'][0]].dns_planned_records | default([])))
+         | selectattr('lan_ip') | list }}
+
+- name: Tag catalog entries with their kind
+  ansible.builtin.set_fact:
+    observability_catalog: >-
+      {{ (monitoring_services | map('combine', {'kind': 'service'}) | list)
+         + (monitoring_machines | map('combine', {'kind': 'machine'}) | list) }}
+
+- name: Every catalog entry has every required field
+  ansible.builtin.assert:
+    that: missing | length == 0
+    fail_msg: "Catalog entries missing a field: {{ missing | join(', ') }}"
+    quiet: true
+  vars:
+    required: [name, check, target, expect, tier, vm]
+    missing: >-
+      {%- set m = [] -%}{%- for e in observability_catalog -%}{%- for f in required -%}{%- if e[f] is not defined -%}{%- set _ = m.append(e.name | default('?') ~ '.' ~ f) -%}{%- endif -%}{%- endfor -%}
+      {%- if e.kind == 'service' and e.stack is not defined -%}{%- set _ = m.append(e.name ~ '.stack') -%}{%- endif -%}{%- endfor -%}{{- m -}}
+
+- name: Catalog values are valid
+  ansible.builtin.assert:
+    that: bad | length == 0
+    fail_msg: "Invalid catalog values: {{ bad | join(', ') }}"
+    quiet: true
+  vars:
+    bad: >-
+      {%- set b = [] -%}
+      {%- for e in observability_catalog -%}
+      {%- if e.check not in ['icmp', 'http', 'https', 'tcp', 'dns'] -%}{%- set _ = b.append(e.name ~ ': check ' ~ e.check) -%}{%- endif -%}
+      {%- if e.expect not in ['up', 'stopped', 'planned'] -%}{%- set _ = b.append(e.name ~ ': expect ' ~ e.expect) -%}{%- endif -%}
+      {%- if (e.tier | string) not in ['1', '2', '3'] -%}{%- set _ = b.append(e.name ~ ': tier ' ~ e.tier) -%}{%- endif -%}
+      {%- if e.check == 'tcp' and e.port is not defined -%}{%- set _ = b.append(e.name ~ ': tcp needs a port') -%}{%- endif -%}
+      {%- if e.valid is defined and (e.valid | difference(observability_reachable_codes)) | length > 0 -%}{%- set _ = b.append(e.name ~ ': valid codes outside the reachable set') -%}{%- endif -%}
+      {%- if e.pair is defined and e.pair not in (monitoring_pairs | map(attribute='name')) -%}{%- set _ = b.append(e.name ~ ': unknown pair ' ~ e.pair) -%}{%- endif -%}
+      {%- endfor -%}
+      {%- for k in ['service', 'machine'] -%}
+      {%- set names = observability_catalog | selectattr('kind', 'eq', k) | map(attribute='name') | list -%}
+      {%- if names | length != names | unique | length -%}{%- set _ = b.append('duplicate ' ~ k ~ ' names') -%}{%- endif -%}
+      {%- endfor -%}
+      {{- b -}}
+
+- name: Every entry expected up has an address
+  ansible.builtin.assert:
+    that: unresolved | length == 0
+    fail_msg: >-
+      No address for: {{ unresolved | join(', ') }}. Add a record with lan_ip to group_vars/dns/records.yml,
+      or the name to monitoring_extra_addresses in group_vars/monitoring/private.yml.
+    quiet: true
+  vars:
+    unresolved: >-
+      {{ observability_catalog | selectattr('expect', 'eq', 'up') | rejectattr('target', 'in', observability_address_map)
+         | map(attribute='name') | list }}
+
+- name: Choose what to probe and scrape
+  ansible.builtin.set_fact:
+    # planned entries are never probed; stopped entries are probed when they have an address.
+    observability_probe_entries: >-
+      {{ observability_catalog | rejectattr('expect', 'eq', 'planned')
+         | selectattr('target', 'in', observability_address_map) | list }}
+    # Exporter targets: machines with an inventory host that has not opted out (host_vars).
+    observability_scrape_machines:
+      node.json: >-
+        {%- set r = [] -%}{%- for m in monitoring_machines if m.inventory is defined and m.inventory in hostvars and m.expect != 'planned'
+           and (hostvars[m.inventory].baseline_node_exporter_enabled | default(true) | bool) -%}{%- set _ = r.append(m) -%}{%- endfor -%}{{- r -}}
+      cadvisor.json: >-
+        {%- set r = [] -%}{%- for m in monitoring_machines if (m.cadvisor | default(false)) and m.inventory is defined and m.inventory in hostvars
+           and m.expect != 'planned' and (hostvars[m.inventory].docker_cadvisor_enabled | default(true) | bool) -%}{%- set _ = r.append(m) -%}{%- endfor -%}{{- r -}}
+    observability_pve_targets: >-
+      {{ ['pve', 'mcrnpve'] | select('in', observability_address_map) | map('extract', observability_address_map) | list }}
+
+- name: Report entries that are not probed
+  ansible.builtin.debug:
+    msg: >-
+      Not probed (no address, expected stopped or planned):
+      {{ observability_catalog | rejectattr('name', 'in', observability_probe_entries | map(attribute='name')) | map(attribute='name') | join(', ') }}
+
+# --- Rendered config --------------------------------------------------------------------------
+- name: Observability config directories
+  ansible.builtin.file:
+    path: "{{ compose_services_root }}/observability/{{ item }}"
+    state: directory
+    owner: "{{ compose_services_owner }}"
+    group: "{{ compose_services_owner }}"
+    mode: "0755"
+  loop:
+    - config
+    - config/rules
+    - config/targets
+    - grafana
+    - grafana/provisioning
+    - grafana/provisioning/datasources
+    - grafana/provisioning/dashboards
+    - grafana/dashboards
+    - tests
+
+- name: Recording rule tests (run with promtool, see docs/monitoring.md)
+  ansible.builtin.copy:
+    src: observability/tests/homelab.rules_test.yml
+    dest: "{{ compose_services_root }}/observability/tests/homelab.rules_test.yml"
+    owner: "{{ compose_services_owner }}"
+    group: "{{ compose_services_owner }}"
+    mode: "0644"
+
+- name: Prometheus, blackbox and rule config
+  ansible.builtin.template:
+    src: "observability/{{ item.src }}"
+    dest: "{{ compose_services_root }}/observability/config/{{ item.dest }}"
+    owner: "{{ compose_services_owner }}"
+    group: "{{ compose_services_owner }}"
+    mode: "0644"
+  loop:
+    - {src: prometheus.yml.j2, dest: prometheus.yml}
+    - {src: homelab.rules.yml.j2, dest: rules/homelab.rules.yml}
+    - {src: blackbox.yml.j2, dest: blackbox.yml}
+  notify:
+    - Reload Prometheus
+    - Reload blackbox
+
+- name: Probe and scrape target lists from the catalog
+  ansible.builtin.template:
+    src: observability/file_sd.json.j2
+    dest: "{{ compose_services_root }}/observability/config/targets/{{ item }}"
+    owner: "{{ compose_services_owner }}"
+    group: "{{ compose_services_owner }}"
+    mode: "0644"
+  loop: [probes_tier1.json, probes.json, node.json, cadvisor.json]
+
+- name: Grafana provisioning and dashboards
+  ansible.builtin.copy:
+    src: "observability/grafana/{{ item }}"
+    dest: "{{ compose_services_root }}/observability/grafana/{{ item }}"
+    owner: "{{ compose_services_owner }}"
+    group: "{{ compose_services_owner }}"
+    mode: "0644"
+  loop:
+    - provisioning/datasources/prometheus.yml
+    - provisioning/dashboards/homelab.yml
+    - dashboards/homelab-overview.json
+    - dashboards/homelab-by-vm.json
+    - dashboards/homelab-by-service.json
+  notify: Restart Grafana

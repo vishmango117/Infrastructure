@@ -12,6 +12,7 @@ Docker runs applications in containers. Compose starts several containers from o
 - Hermes is the exception. Its own role writes `/srv/services/hermes/compose.yml` and uses the `community.docker.docker_compose_v2` module.
 - Projects share an external Docker network named `proxy`.
 - All services run as the `administrator` account.
+- Every Docker host also runs **cAdvisor** (`cadvisor-exporter`, port 9338, host networking) for the monitoring guest. It reads per-container CPU, memory, network and restarts, and keeps the Compose project and service labels so dashboards can group containers by stack. See `docs/monitoring.md`.
 
 ## Everyday commands (on a guest)
 ```sh
@@ -34,5 +35,6 @@ sudo docker exec -it <container> sh       # shell inside
 ## Gotchas found here
 - A host port needs a ufw rule. Hermes port 9119 works with a plain `ufw allow` rule limited to the LAN.
 - Pin image tags. `latest` changes on every pull.
+- A published container port (`ports:`) bypasses `ufw`: Docker writes its own iptables rules. That is why cAdvisor uses host networking, so `ufw` can limit it to the monitoring guest.
 - Do not edit a deployed `compose.yml` by hand. Ansible overwrites it.
 - Old hand-built compose files live in `CoreServices/` and `Containarr/`. They are not managed by Ansible.

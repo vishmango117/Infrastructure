@@ -10,3 +10,9 @@
     state: restarted
   # In check mode the package is not installed yet, so the service cannot exist.
   ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Restart node_exporter
+  ansible.builtin.service:
+    name: prometheus-node-exporter
+    state: restarted
+  ignore_errors: "{{ ansible_check_mode }}"

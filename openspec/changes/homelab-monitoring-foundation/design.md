@@ -106,3 +106,10 @@ The old project holds host port 9100 on coreservices (Grafana), which is node_ex
 ## Open Questions
 
 - Exact cAdvisor host port default, chosen after reading the ports in use on each Docker host (task 4.1). It does not change the approach.
+
+## Amendments during apply
+
+- **cAdvisor uses host networking, not a published port with a `DOCKER-USER` rule (decision 6).** With `network_mode: host`, `ufw` filters the port like any host service, so the "only the monitoring guest" rule needs no extra iptables chain or boot-time unit. The port is 9338 (task 4.1). Because it does not clash with the old cAdvisor on 8080, coreservices gets the new cAdvisor at once; only node_exporter waits for the old Grafana to release 9100 (decision 13).
+- **Grafana is served directly on port 3000, not through Traefik (decision 12).** The `routing` and `routing_dns` Traefik projects need hand-supplied static config, dynamic config and `acme.json`, which are not in the repository, so a Traefik on monitoring-01 would need certificate material this change does not have. Grafana keeps a login and anonymous access off; the old Grafana it replaces was plain HTTP too. Moving Grafana behind Traefik with TLS is left for the Keycloak single sign-on follow-up.
+- **The exporter tasks are tagged (`node_exporter`, `cadvisor`) and the Live VM guard play is tagged `always`.** The rollout runs only those tasks on Live VMs, so the Baseline `apt upgrade` does not run as a side effect, and the guard still refuses a real tagged run without `live_apply`.
+- **ai-sandbox-01 gets cAdvisor from its own play.** It runs Docker but the docker role does not manage it; the play includes only the role's `cadvisor` task file.

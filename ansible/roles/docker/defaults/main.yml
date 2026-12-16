@@ -3,3 +3,12 @@
 # a fallback if Docker's repository does not yet publish the guest's Ubuntu release.
 docker_package_source: docker
 docker_admin_user: administrator
+
+# cAdvisor for the monitoring guest (docs/monitoring.md). Host networking on docker_cadvisor_port,
+# open only to monitoring_source_address. 9338 was free on every Docker host on 2026-12-15
+# (8080 is taken on coreservices and the Rakazo host). Set docker_cadvisor_enabled false per host to opt out.
+docker_cadvisor_enabled: true
+docker_cadvisor_image: gcr.io/cadvisor/cadvisor:v0.55.1
+docker_cadvisor_port: 9338
+docker_cadvisor_housekeeping_interval: 30s
+docker_cadvisor_disable_metrics: advtcp,cpu_topology,cpuset,hugetlb,memory_numa,percpu,process,referenced_memory,resctrl,sched,tcp,udp

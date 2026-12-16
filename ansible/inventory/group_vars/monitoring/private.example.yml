@@ -1,0 +1,28 @@
+---
+# Copy to private.yml (gitignored) and fill in real values. See docs/monitoring.md.
+# Grafana admin login (user admin). Generate once with: openssl rand -base64 24
+grafana_admin_password: replace-me
+
+# Proxmox VE exporter: a token with the PVEAuditor role on / (owner creates it as root):
+#   pveum user add monitoring@pve
+#   pveum user token add monitoring@pve prometheus --privsep 1
+#   pveum acl modify / --tokens 'monitoring@pve!prometheus' --roles PVEAuditor
+monitoring_pve_user: monitoring@pve
+monitoring_pve_token_name: prometheus
+monitoring_pve_token_value: replace-me
+
+# PBS exporter: a PBS token with Datastore.Audit on /datastore (owner creates it as root on the PBS guest):
+#   proxmox-backup-manager user create monitoring@pbs
+#   proxmox-backup-manager user generate-token monitoring@pbs prometheus
+#   proxmox-backup-manager acl update /datastore Audit --auth-id 'monitoring@pbs!prometheus'
+#   proxmox-backup-manager acl update /system Audit --auth-id 'monitoring@pbs!prometheus'
+monitoring_pbs_token_id: monitoring@pbs!prometheus
+monitoring_pbs_token_value: replace-me
+
+# Names with no DNS record, for the service catalog (services.yml): the Proxmox nodes.
+monitoring_extra_addresses:
+  pve: "198.51.100.200"
+  mcrnpve: "198.51.100.202"
+
+# Source range allowed to open Grafana (port 3000), usually the LAN.
+monitoring_grafana_allowed_from: "198.51.100.0/24"

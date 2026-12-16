@@ -1,0 +1,20 @@
+---
+# monitoring-01 (homelab-monitoring-foundation). See docs/monitoring.md.
+compose_services_projects:
+  - observability
+
+# Secrets are named here and filled from the gitignored private.yml in this folder.
+compose_services_env:
+  observability:
+    GF_SECURITY_ADMIN_PASSWORD: "{{ grafana_admin_password }}"
+    PVE_USER: "{{ monitoring_pve_user | default('') }}"
+    PVE_TOKEN_NAME: "{{ monitoring_pve_token_name | default('') }}"
+    PVE_TOKEN_VALUE: "{{ monitoring_pve_token_value | default('') }}"
+    PBS_ENDPOINT: "https://{{ hostvars[groups['pbs'][0]].ansible_host | default('pbs-01.' ~ compose_services_domain) }}:8007"
+    PBS_USERNAME: "{{ (monitoring_pbs_token_id | default('')).split('!')[0] }}"
+    PBS_API_TOKEN_NAME: "{{ (monitoring_pbs_token_id | default('!')).split('!')[-1] }}"
+    PBS_API_TOKEN: "{{ monitoring_pbs_token_value | default('') }}"
+
+# Grafana is the one port open to the LAN. The source range is private (private.yml in this folder).
+baseline_ufw_rules:
+  - {port: "3000", proto: tcp, from_ip: "{{ monitoring_grafana_allowed_from }}", comment: grafana}

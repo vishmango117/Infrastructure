@@ -140,3 +140,11 @@
     owner: root
     group: root
     mode: "0644"
+
+- name: Node exporter for the monitoring guest
+  ansible.builtin.include_tasks:
+    file: node_exporter.yml
+    apply:
+      tags: [node_exporter]
+  when: baseline_node_exporter_enabled | bool
+  tags: [node_exporter]

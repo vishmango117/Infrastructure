@@ -46,10 +46,12 @@ ROLE_GROUPS = {
     "ai-sandbox-03": "ai_sandbox",
     "bastion": "bastion",
     "pbs": "pbs",
+    "monitoring": "monitoring",
 }
 EXCLUDED = {"firewall", "windows-desktop", "templates", "templates-second-node"}
 # Guests that hold no data of their own and are rebuilt freely, so they are not protected as Live VMs.
-TEST_GROUPS = {"cs_test", "bastion"}
+# monitoring keeps 30 days of metrics, which are rebuilt by scraping again; it is not a Live VM.
+TEST_GROUPS = {"cs_test", "bastion", "monitoring"}
 # Role categories. Core is production infrastructure; auxiliary is expedient and may be off.
 AUXILIARY_GROUPS = {"cs_test", "dev_sandbox", "ai_sandbox"}
 PRIVATE = re.compile(r"^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)")

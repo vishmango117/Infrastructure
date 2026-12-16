@@ -33,7 +33,7 @@ A By Service dashboard SHALL let the owner choose a service from the catalog and
 
 #### Scenario: Compose service
 - **WHEN** the owner selects Immich
-- **THEN** its probe history and the resource use of the `photo` stack and each of its containers are shown
+- **THEN** its probe history and the resource use of its Compose stack (as running) and each of its containers are shown
 
 #### Scenario: Non-Compose service
 - **WHEN** the owner selects a service with no Compose stack, such as PBS

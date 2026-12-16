@@ -1,0 +1,12 @@
+# Managed by Ansible (compose_services role). Dashboards come from the repository; UI edits are not kept.
+apiVersion: 1
+providers:
+  - name: homelab
+    folder: Homelab
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/dashboards
+      foldersFromFilesStructure: false

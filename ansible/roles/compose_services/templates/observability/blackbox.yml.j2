@@ -1,0 +1,50 @@
+# Managed by Ansible (compose_services role). Probe modules for the service catalog.
+# Internal services use self-signed certificates, so TLS is not verified: the probes check that a
+# service answers, not who signed its certificate.
+modules:
+  icmp:
+    prober: icmp
+    timeout: 5s
+    icmp:
+      preferred_ip_protocol: ip4
+
+  tcp_connect:
+    prober: tcp
+    timeout: 5s
+    tcp:
+      preferred_ip_protocol: ip4
+
+  # Success only on 2xx.
+  http_2xx:
+    prober: http
+    timeout: 8s
+    http:
+      preferred_ip_protocol: ip4
+      follow_redirects: false
+      tls_config:
+        insecure_skip_verify: true
+
+  # The service answers: login pages and redirects count (catalog entries with `valid`).
+  http_reachable:
+    prober: http
+    timeout: 8s
+    http:
+      preferred_ip_protocol: ip4
+      follow_redirects: false
+      valid_status_codes: {{ observability_reachable_codes | to_json }}
+      tls_config:
+        insecure_skip_verify: true
+
+  # A resolver answers a real query for a known internal name with an A record.
+  dns_internal:
+    prober: dns
+    timeout: 5s
+    dns:
+      preferred_ip_protocol: ip4
+      transport_protocol: udp
+      query_name: "{{ observability_dns_probe_name }}.{{ compose_services_domain }}"
+      query_type: A
+      valid_rcodes: [NOERROR]
+      validate_answer_rrs:
+        fail_if_none_matches_regexp:
+          - ".*\tIN\tA\t.*"

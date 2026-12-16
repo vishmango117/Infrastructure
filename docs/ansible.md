@@ -27,7 +27,11 @@ Order for one guest: Terraform Stack, then inventory generation, then the playbo
 | controller, data-platform, dev-sandbox, ai-sandbox | yes | not described yet | not described yet |
 | ai-sandbox-02 (Hermes Agent) | yes | docker | hermes (hostname-scoped in `site.yml`; shares the `ai_sandbox` group) |
 | ai-sandbox-03 (Rakazo) | yes | docker, tailscale | rakazo (hostname-scoped in `site.yml`; shares the `ai_sandbox` group; see `docs/rakazo.md`) |
+| pbs (Proxmox Backup Server, Debian 13) | yes | pbs | none |
+| monitoring (`monitoring-01`) | yes | docker | observability (Prometheus, blackbox, Proxmox and PBS exporters, Grafana; see `docs/monitoring.md`); not a Live VM |
 | firewall, windows-desktop | no (appliance) | no | no |
+
+Every Standard VM also gets **node_exporter** from Baseline, and every Docker host gets **cAdvisor** from the docker role (ai-sandbox-01, whose Docker the docker role does not manage, gets it from its own play in `site.yml`). Both are open only to the monitoring guest. See "Monitoring exporters" below.
 
 `playbooks/site.yml` applies all of it; `playbooks/baseline.yml` and `playbooks/k3s.yml` run one layer.
 
@@ -44,6 +48,9 @@ Real values never go in the repository. Each private file has a committed `.exam
 | `ansible/inventory/group_vars/all/private.yml` | Admin public keys, k3s join token and networks, internal domain, per-project `.env` values, NAS credentials |
 | `ansible/inventory/group_vars/dns/private.yml` | AdGuard admin values and upstream resolvers |
 | `ansible/inventory/group_vars/dns/records.yml` | The DNS masterlist: deployed and planned records, and the LAN ranges that count as LAN callers |
+| `ansible/inventory/group_vars/monitoring/private.yml` | Grafana admin password, the Proxmox exporter token (`PVEAuditor`) and the PBS exporter token (`Datastore.Audit`) |
+
+`group_vars/all/private.yml` also holds `monitoring_source_address`, the one address the exporters answer.
 
 Generate the inventory with `python3 ansible/inventory/generate.py` after any Stack change. It reads each Stack's Terraform state. Every host carries `vm_category: core` or `auxiliary`; core is production infrastructure, auxiliary is expedient and may be off.
 
@@ -55,6 +62,27 @@ Ansible lives in a virtualenv outside the repository (`python3 -m venv ~/venvs/a
 - Work **one VM at a time**, **on a throwaway copy first**, and **never reset the host firewall**.
 - When check mode shows a difference from a Live VM, correct the role so it describes the guest. Do not change the guest.
 - New or rebuilt guests are the exception: run the playbook for real, then run it again and expect zero changed tasks.
+- The Live VM guard play is tagged `always`, so a run limited with `--tags` is still refused on a Live VM without `-e live_apply=true`.
+
+## Monitoring exporters
+
+| Variable | Role | Default | Meaning |
+|---|---|---|---|
+| `baseline_node_exporter_enabled` | baseline | `true` | Install `prometheus-node-exporter` (Ubuntu or Debian package) with the systemd collector |
+| `baseline_node_exporter_port` | baseline | `9100` | Listen port; `ufw` allows it from `monitoring_source_address` only (comment `node-exporter`) |
+| `docker_cadvisor_enabled` | docker | `true` | Run the `cadvisor-exporter` container (host networking, so `ufw` filters it) |
+| `docker_cadvisor_port` | docker | `9338` | Listen port; `ufw` allows it from `monitoring_source_address` only (comment `cadvisor`). 8080 is taken on two hosts |
+| `docker_cadvisor_image` | docker | pinned tag | cAdvisor image |
+| `monitoring_source_address` | all (private) | none | The monitoring guest's address. Both roles refuse to open a port without it |
+
+The tasks carry the tags `node_exporter` and `cadvisor`, so they can be rolled out on their own without the Baseline `apt upgrade` or any other task:
+
+```bash
+ansible-playbook playbooks/site.yml --tags node_exporter,cadvisor --limit <group> --check --diff
+ansible-playbook playbooks/site.yml --tags node_exporter,cadvisor --limit <group> -e live_apply=true
+```
+
+Opt a host out with `baseline_node_exporter_enabled: false` or `docker_cadvisor_enabled: false` in its `host_vars`.
 
 To create only the admin user on the existing Standard VMs (every group except the NAS), run the approved admin subset:
 

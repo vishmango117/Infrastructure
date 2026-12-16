@@ -13,6 +13,15 @@ k3s is a small Kubernetes. One server node runs the control plane. Agent nodes r
 - The join token is `k3s_token` in `private.yml`.
 - The k3s default pod and service networks are allowed through the host firewall. They are listed in `k3s_cluster_cidrs` in `private.yml`.
 - Workloads are out of scope for this repository today. The workers may be powered off.
+- The whole cluster is stopped. The control-plane guest was stopped to free 2 GiB on the second node for the monitoring guest (change `homelab-monitoring-foundation`). All three nodes set `started = false` and `on_boot = false` in the gitignored `terraform.tfvars`, so a node reboot does not start them.
+
+## Starting the cluster again
+1. Check the second node has 2 GiB free beyond what `monitoring-01` holds (see `docs/monitoring.md`, memory precheck).
+2. In `terraform/homelab/stacks/k3s-main/terraform.tfvars`, set `started = true` and `on_boot = true` for each node you want (or delete both lines; the defaults in `variables.tf` are `true`).
+3. Run `terraform plan`: it shows one in-place change per node. Apply it.
+4. Workers that were off for long may need `sudo systemctl restart k3s-agent`.
+
+Stopping it again is the same edit with `false`. Do not stop the guests only in the Proxmox UI: the next plan starts them again.
 
 ## Everyday commands
 On the control-plane guest:

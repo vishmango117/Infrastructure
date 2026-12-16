@@ -1,0 +1,50 @@
+---
+# cAdvisor for the monitoring guest (docs/monitoring.md). Included from main.yml with the tag cadvisor;
+# also run alone on Docker hosts the docker role does not manage (tasks_from: cadvisor).
+# Host networking, so ufw filters the port like any host service (published container ports would
+# bypass ufw). The port is open only to monitoring_source_address.
+- name: Refuse to open cAdvisor without a monitoring source
+  ansible.builtin.assert:
+    that: (monitoring_source_address | default('')) | length > 0
+    fail_msg: Set monitoring_source_address in the gitignored group_vars/all/private.yml, or set docker_cadvisor_enabled to false.
+    quiet: true
+
+- name: Run cAdvisor
+  community.docker.docker_container:
+    name: cadvisor-exporter
+    image: "{{ docker_cadvisor_image }}"
+    restart_policy: unless-stopped
+    network_mode: host
+    privileged: true
+    devices:
+      - /dev/kmsg
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    command:
+      - "--port={{ docker_cadvisor_port }}"
+      - "--housekeeping_interval={{ docker_cadvisor_housekeeping_interval }}"
+      - --docker_only=true
+      - --store_container_labels=false
+      - "--whitelisted_container_labels=com.docker.compose.project,com.docker.compose.service"
+      - "--disable_metrics={{ docker_cadvisor_disable_metrics }}"
+    # The image's own health check calls port 8080; point it at the port in use.
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:{{ docker_cadvisor_port }}/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+    state: started
+  # In check mode on a blank guest Docker is not installed yet.
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Allow the monitoring guest to scrape cAdvisor
+  community.general.ufw:
+    rule: allow
+    port: "{{ docker_cadvisor_port | string }}"
+    proto: tcp
+    from_ip: "{{ monitoring_source_address }}"
+    comment: cadvisor

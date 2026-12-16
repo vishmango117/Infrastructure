@@ -3,6 +3,8 @@
 - name: Guard the Live VMs
   hosts: live_vms
   gather_facts: false
+  # always: a run limited with --tags must still be refused on a Live VM without approval.
+  tags: [always]
   tasks:
     - name: Refuse a real run on a Live VM without approval
       ansible.builtin.assert:
@@ -17,7 +19,7 @@
     - baseline
 
 - name: Docker hosts
-  hosts: coreservices:cs_test:gameservices:dns:remote_access:finance
+  hosts: coreservices:cs_test:gameservices:dns:remote_access:finance:monitoring
   become: true
   roles:
     - docker
@@ -36,7 +38,7 @@
     - dns_host
 
 - name: Compose services
-  hosts: coreservices:cs_test:gameservices:dns:remote_access:finance
+  hosts: coreservices:cs_test:gameservices:dns:remote_access:finance:monitoring
   become: true
   roles:
     - compose_services
@@ -91,6 +93,18 @@
     # Only the DSH guest; the Hermes host shares the group but not this stack.
     - role: dsh_stack
       when: inventory_hostname == 'ai_sandbox_01'
+
+# cAdvisor on the DSH guest: it runs Docker, but the docker role does not manage it.
+- name: CAdvisor on Docker hosts outside the docker role
+  hosts: ai_sandbox
+  become: true
+  tags: [cadvisor]
+  tasks:
+    - name: Run cAdvisor on the DSH guest
+      ansible.builtin.include_role:
+        name: docker
+        tasks_from: cadvisor
+      when: inventory_hostname == 'ai_sandbox_01' and (docker_cadvisor_enabled | default(true) | bool)
 
 # Proxmox Backup Server. Order matters: Baseline first (it installs the guest agent and the firewall), then this play.
 # The drive UUID and the allowed sources come from the gitignored group_vars/pbs/private.yml.
