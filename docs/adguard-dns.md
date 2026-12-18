@@ -15,7 +15,7 @@ Both guests also run Tailscale, so they answer from the LAN and from the tailnet
 - `dns_custom_records`: deployed. Reconciled onto **both** resolvers on every playbook run.
 - `dns_planned_records`: planned or stopped. Never served, never resolved — enforced with NXDOMAIN rules, because an upstream (the router's DHCP DNS) can still answer a stopped guest's name. Promote a record by moving it into `dns_custom_records`.
 
-Each entry carries `host`, `target` (free text, shown in the vault note), `lan_ip` and an optional `ts_ip`. The file also holds `adguard_lan_ranges`, the LAN CIDRs that count as LAN callers.
+Each entry carries `host`, `target` (free text, shown in the vault note), `lan_ip` and an optional `ts_ip`. A `host: '@'` entry is the bare home domain itself (the Proxmox cluster head): it has no `.ts.` name. The file also holds `adguard_lan_ranges`, the LAN CIDRs that count as LAN callers.
 
 ## Caller-aware answers
 
