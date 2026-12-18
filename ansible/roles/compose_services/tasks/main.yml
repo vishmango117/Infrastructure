@@ -82,6 +82,10 @@
   ansible.builtin.include_tasks: observability.yml
   when: "'observability' in compose_services_projects"
 
+- name: Keycloak realm files and nightly dump
+  ansible.builtin.include_tasks: keycloak.yml
+  when: "'keycloak' in compose_services_projects"
+
 - name: Projects are up
   community.docker.docker_compose_v2:
     project_src: "{{ compose_services_root }}/{{ item }}"
@@ -91,3 +95,9 @@
     pull: missing
   loop: "{{ compose_services_projects }}"
   ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Keycloak first-run users
+  ansible.builtin.include_tasks: keycloak_users.yml
+  when:
+    - "'keycloak' in compose_services_projects"
+    - compose_services_keycloak_bootstrap_users | bool

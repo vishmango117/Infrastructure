@@ -1,0 +1,41 @@
+---
+# keycloak-01 (change keycloak-central-sso). The central identity server: see docs/keycloak.md.
+# Keycloak and its PostgreSQL run in the `keycloak` Compose project; Traefik is the only way in, on one name
+# for the LAN and the tailnet: https://sso.<home domain>. That name is every realm's issuer: never change it.
+compose_services_projects:
+  - keycloak
+  - traefik
+
+# The guest's inventory name has an underscore, which a certificate cannot carry; the home name is sso.<domain>.
+compose_services_host_label: sso
+
+# Keycloak listens on the loopback only; Traefik terminates TLS and forwards. See templates/projects/keycloak.yml.j2.
+compose_services_routes:
+  - {name: keycloak, hosts: [sso], backend: "http://127.0.0.1:8080"}
+
+# Secrets are named here and filled from the gitignored private.yml in this folder.
+compose_services_env:
+  keycloak:
+    KC_DB_PASSWORD: "{{ keycloak_db_password }}"
+    KC_BOOTSTRAP_ADMIN_USERNAME: "{{ compose_services_keycloak_bootstrap_admin_user }}"
+    KC_BOOTSTRAP_ADMIN_PASSWORD: "{{ keycloak_admin_password }}"
+  traefik:
+    CF_DNS_API_TOKEN: "{{ cloudflare_dns_api_token }}"
+
+# node_exporter runs natively here (no observability project on this guest); cAdvisor comes from the docker role.
+
+# Tailscale is for reach and SSH only: nothing is published with `tailscale serve` or Funnel, and the guest keeps
+# its own DNS. The Tailscale host name is fixed so it does not follow the guest number.
+tailscale_hostname: keycloak
+tailscale_accept_dns: false
+
+# Traefik (80 redirects, 443 serves) and SSH are the only inbound ports. The LAN range is private (private.yml in
+# this folder); the tailnet range is Tailscale's own. Keycloak's 8080 and 9000 and Postgres stay on the loopback.
+baseline_ufw_rules:
+  # Tailscale accepts tailnet traffic before ufw does; these rules state the intent and keep it
+  # working if that ever changes (docs/guides/Guide-Tailscale.md).
+  - {port: "22", proto: tcp, from_ip: "100.64.0.0/10", comment: "ssh tailnet"}
+  - {port: "80", proto: tcp, from_ip: "{{ keycloak_allowed_from }}", comment: "traefik http lan (redirect)"}
+  - {port: "443", proto: tcp, from_ip: "{{ keycloak_allowed_from }}", comment: "traefik https lan"}
+  - {port: "80", proto: tcp, from_ip: "100.64.0.0/10", comment: "traefik http tailnet"}
+  - {port: "443", proto: tcp, from_ip: "100.64.0.0/10", comment: "traefik https tailnet"}

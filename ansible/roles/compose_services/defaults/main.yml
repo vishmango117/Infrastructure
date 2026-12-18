@@ -52,3 +52,20 @@ compose_services_proxy_projects: [traefik, routing, routing_dns, routing_cloudfl
 # Set true, with a reason in the host's vars, for a guest that must not have one.
 compose_services_proxy_exempt: false
 
+
+# keycloak project (change keycloak-central-sso, docs/keycloak.md). Images pinned by tag; 26.6.0 is the version
+# Meridian's own stack already runs, so realm import behaves the same.
+compose_services_keycloak_image: quay.io/keycloak/keycloak:26.6.0
+compose_services_keycloak_postgres_image: postgres:16-alpine
+# Memory limits keep one process from taking the whole 2 GiB guest; the heap is capped below the limit.
+compose_services_keycloak_mem_limit: 1024m
+compose_services_keycloak_postgres_mem_limit: 384m
+compose_services_keycloak_java_heap: "-Xms256m -Xmx768m"
+# Realm definitions under files/keycloak/realms/<name>.json (settings only, no secrets).
+compose_services_keycloak_realms: [meridian, dataplatform, homelab]
+compose_services_keycloak_dump_retention_days: 7
+# Name of the temporary bootstrap administrator in `master` (its password is keycloak_admin_password, private).
+compose_services_keycloak_bootstrap_admin_user: kc-bootstrap
+# true only on the first deployment: creates the realm administrators and the owner's accounts once
+# (tasks/keycloak_users.yml). Passwords and emails come from the gitignored group_vars/keycloak/private.yml.
+compose_services_keycloak_bootstrap_users: false

@@ -46,6 +46,7 @@ ROLE_GROUPS = {
     "ai-sandbox-03": "ai_sandbox",
     "bastion": "bastion",
     "pbs": "pbs",
+    "keycloak": "keycloak",
     "monitoring": "monitoring",
 }
 EXCLUDED = {"firewall", "windows-desktop", "templates", "templates-second-node"}

@@ -27,6 +27,12 @@ dns_custom_records:
     ts_ip: 100.64.0.10 # optional; omit for LAN-only records
 
 dns_planned_records:
+  # The central Keycloak (change keycloak-central-sso). Planned until https://sso.<domain> answers through
+  # Traefik on the guest; then move it to dns_custom_records. Real addresses go in the gitignored records.yml.
+  - host: sso
+    target: keycloak-01 (central Keycloak, issuer host of every realm)
+    lan_ip: "" # the guest's LAN address, once it exists
+    ts_ip: "" # the guest's Tailscale address, once it has joined
   - host: example-planned
     target: a name that is not live yet; never served until promoted
     lan_ip: "" # may stay empty until the guest exists

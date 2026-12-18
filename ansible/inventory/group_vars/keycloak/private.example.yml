@@ -1,0 +1,24 @@
+---
+# Copy to private.yml (gitignored) and fill in real values. See docs/keycloak.md.
+# Generate each secret once with: openssl rand -base64 24   (never paste one into a chat or a note in the repository).
+
+# Keycloak database password (the keycloak PostgreSQL role).
+keycloak_db_password: replace-me
+
+# Temporary bootstrap administrator of the `master` realm (user name: compose_services_keycloak_bootstrap_admin_user in the role
+# defaults). Replace it with a named administrator with a second factor, then delete it (docs/keycloak.md).
+keycloak_admin_password: replace-me
+
+# Source range allowed to open ports 80 and 443 (the LAN).
+keycloak_allowed_from: "198.51.100.0/24"
+
+# First deployment only (-e compose_services_keycloak_bootstrap_users=true): one administrator (realm-admin, second factor required)
+# and one regular account for the owner in each of the realms meridian, dataplatform and homelab.
+# The meridian realm signs in by email, so the administrators' address must differ from the owner's.
+keycloak_realm_admin_email: admin@example.invalid
+keycloak_owner_email: owner@example.invalid
+# Temporary passwords: each user must change theirs at the first sign-in (and the administrators set up a second factor).
+keycloak_initial_passwords:
+  meridian: {admin: replace-me, user: replace-me}
+  dataplatform: {admin: replace-me, user: replace-me}
+  homelab: {admin: replace-me, user: replace-me}

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Managed by Ansible (compose_services role). Nightly Keycloak database dump (change keycloak-central-sso).
+# Custom-format dump of the keycloak database into {{ compose_services_root }}/keycloak/backups, kept for
+# {{ compose_services_keycloak_dump_retention_days }} days. Restore: pg_restore into a scratch Postgres (docs/keycloak.md).
+set -euo pipefail
+dir="{{ compose_services_root }}/keycloak/backups"
+stamp="$(date +%F)"
+tmp="$dir/.keycloak-$stamp.dump.part"
+trap 'rm -f "$tmp"' EXIT
+docker exec keycloak-postgres pg_dump -U keycloak -Fc keycloak > "$tmp"
+[ -s "$tmp" ] || { echo "empty dump" >&2; exit 1; }
+mv "$tmp" "$dir/keycloak-$stamp.dump"
+chown {{ compose_services_owner }}:{{ compose_services_owner }} "$dir/keycloak-$stamp.dump"
+chmod 0640 "$dir/keycloak-$stamp.dump"
+find "$dir" -maxdepth 1 -name 'keycloak-*.dump' -mtime +{{ compose_services_keycloak_dump_retention_days - 1 }} -delete

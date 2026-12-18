@@ -118,6 +118,18 @@ groups:
           summary: "The last backup of guest {{ $labels.vm_id }} is older than 26 hours"
           description: "Check the backup job and the datastore on pbs-01."
 
+      # HTTPS probes carry the expiry of the certificate they were served (blackbox probe_ssl_earliest_cert_expiry).
+      # Traefik renews 30 days before expiry, so under 14 days left means renewal is failing (Cloudflare token,
+      # rate limit, DNS challenge). Added for Keycloak (change keycloak-central-sso): a lapsed certificate on the
+      # one issuer breaks every sign-in. It covers every https probe that is expected up.
+      - alert: CertificateExpiresSoon
+        expr: (probe_ssl_earliest_cert_expiry{kind="service", check="https", expect="up"} - time()) < 14 * 86400
+        for: 1h
+        labels: {tier: "2"}
+        annotations:
+          summary: "The certificate of {{ $labels.name }} expires in under 14 days"
+          description: "Check Traefik's renewal and the Cloudflare token for {{ $labels.name }} on {{ $labels.vm }}."
+
   - name: homelab_monitor
     rules:
       # Always firing. Alertmanager sends it to the outside watcher every minute; when it stops arriving

@@ -19,7 +19,7 @@
     - baseline
 
 - name: Docker hosts
-  hosts: coreservices:cs_test:gameservices:dns:remote_access:finance:monitoring
+  hosts: coreservices:cs_test:gameservices:dns:remote_access:finance:monitoring:keycloak
   become: true
   roles:
     - docker
@@ -38,7 +38,7 @@
     - dns_host
 
 - name: Compose services
-  hosts: coreservices:cs_test:gameservices:dns:remote_access:finance:monitoring
+  hosts: coreservices:cs_test:gameservices:dns:remote_access:finance:monitoring:keycloak
   become: true
   roles:
     - compose_services
@@ -66,17 +66,17 @@
       when: inventory_hostname == 'ai_sandbox_02'
 
 # Tailscale runs on the Rakazo test guest, the jumpbox, the two DNS resolvers, the
-# media guest and the monitoring guest. Order matters: Baseline, Docker, then Tailscale. The resolvers must
+# media guest, the monitoring guest and the Keycloak guest. Order matters: Baseline, Docker, then Tailscale. The resolvers must
 # keep their own upstream resolvers (tailscale_accept_dns: false in group_vars/dns),
 # or Split DNS would loop them into MagicDNS.
 # If you join Tailscale by hand first, run Baseline and Docker with --skip-tags tailscale,rakazo.
-- name: Tailscale for the Rakazo host, the jumpbox, the resolvers, the media guest and the monitoring guest
-  hosts: ai_sandbox:bastion:dns:coreservices:monitoring
+- name: Tailscale for the Rakazo host, the jumpbox, the resolvers, the media guest, the monitoring guest and the Keycloak guest
+  hosts: ai_sandbox:bastion:dns:coreservices:monitoring:keycloak
   become: true
   tags: [tailscale]
   roles:
     - role: tailscale
-      when: inventory_hostname in ['ai_sandbox_03', 'bastion_01', 'dns_01', 'dns_02', 'rocinante_mediaservices', 'monitoring_01']
+      when: inventory_hostname in ['ai_sandbox_03', 'bastion_01', 'dns_01', 'dns_02', 'rocinante_mediaservices', 'monitoring_01', 'keycloak_01']
 
 - name: Rakazo
   hosts: ai_sandbox

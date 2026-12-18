@@ -20,6 +20,21 @@ The NAS does not use these modules; it has its own Stack (see the NAS runbook).
 
 Sizes come from a Profile in `modules/profiles` (`small`, `medium`, `large`, `memory-heavy`). A guest that differs from every Profile sets `cores`, `memory`, `balloon` or `disk_size` explicitly; an imported guest must match its live values exactly.
 
+### Size tiers
+
+New guests are sized from the owner's tiers. A Profile exists for some of them; the others are set explicitly in the Stack (`cores`, `memory`, `disk_size`), the way `bastion`, `pbs` and `keycloak` do.
+
+| Tier | vCPU | Memory | Boot disk | Profile today |
+|---|---|---|---|---|
+| Micro | 1 | 2 GB | 16 GB | `small` (it also sets a balloon minimum) |
+| Micro-plus | 2 | 2 GB | 16 GB | none: explicit values (`keycloak`) |
+| Small | 2 | 4 GB | 32 GB | `medium` |
+| Medium | 4 | 8 GB | 32 GB | none |
+| Medium (upsize storage) | 4 | 8 GB (assumed; the owner gave no figure) | 64 GB | none |
+| Large | 8 | 16 GB | 64 GB | none |
+
+Memory is fixed (no balloon) on new guests, so check the node's free memory before placing one. A guest that deviates from a tier states why in its Stack comment.
+
 A throwaway guest with a smaller disk than any Profile (the `cs-test` Stack uses 4 cores, 6144 MB, 32 GB) sets `cores`, `memory` and `disk_size` explicitly instead of editing a Profile. Changing a shared Profile resizes every imported guest that uses it: a Live VM's disk cannot shrink, so a Profile change must wait until no Live VM depends on it. Disk growth later is possible; shrinking is not.
 
 ## Example

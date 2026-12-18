@@ -233,7 +233,8 @@ creds = [
      "`private.yml` `dsh_strata_api_key`"),
     ("Hermes model key (same gateway)", "", "bearer", private.get("hermes_model_api_key"), "`private.yml` `hermes_model_api_key`"),
     ("DSH web UI (SSO)", f"http://{dsh_lan}:8443", "operator", on_guest("sso-operator-password"), "`/opt/dsh/credentials/sso-operator-password`"),
-    ("Keycloak admin", f"http://{dsh_lan}:18081", "admin", on_guest("sso-admin-password"), "`/opt/dsh/credentials/sso-admin-password`"),
+    # A Keycloak administrator login is never exported (change keycloak-central-sso): only where it lives.
+    ("Keycloak admin (DSH)", f"http://{dsh_lan}:18081", "admin", "(not exported)", "`/opt/dsh/credentials/sso-admin-password` on the guest"),
     ("DSH sandbox manager (not published)", "port 8600 on the net-control network, inside ai-sandbox-01", "bearer", on_guest("client-token"),
      "`/opt/dsh/credentials/client-token`"),
     ("k3s join token", "", "", private.get("k3s_token"), "`private.yml` `k3s_token`"),
@@ -301,6 +302,29 @@ dns_lines += [
 copied = 0
 for src, dest in (("docs", "Reference"), ("docs/guides", "Guides")):
     files = sorted((ROOT / src).glob("*.md"))
+
+
+def _strings(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for v in value.values():
+            yield from _strings(v)
+    elif isinstance(value, (list, tuple)):
+        for v in value:
+            yield from _strings(v)
+
+
+# Change keycloak-central-sso: the Keycloak guest's secrets (admin, database and the realm users' temporary
+# passwords, the owner's email) must never reach a generated note. Refuse, and remove the notes, if one does.
+_kc_private = load(INV / "group_vars" / "keycloak" / "private.yml")
+_kc_secrets = {s for s in _strings(_kc_private) if len(s) >= 8 and s not in ("replace-me",)}
+if _kc_secrets:
+    for _note in (out / "Deployed").glob("*.md"):
+        _text = _note.read_text()
+        if any(s in _text for s in _kc_secrets):
+            _note.unlink()
+            sys.exit(f"refusing: {_note.name} carried a value from group_vars/keycloak/private.yml; the note was removed")
     if files:
         (out / dest).mkdir(exist_ok=True)
         for f in files:

@@ -51,6 +51,10 @@ podman rm -f tailscale-b-ondemand
 
 Once Split DNS is live, `ssh <controller>.<domain>` resolves through the proxy too, with no raw address in the command. The auth key is single-use and valid for one hour; the ephemeral node is gone when the container stops.
 
+## The `sso` record (central Keycloak)
+
+One shared name, `sso.<home domain>`, points at `keycloak-01` and is the issuer host of every Keycloak realm (`keycloak.md`). It is an ordinary dual-network record: LAN callers get the guest's LAN address, tailnet callers its Tailscale address (`ts_ip`). Add it to `dns_planned_records` first (NXDOMAIN on both resolvers); once `https://sso.<home domain>` answers on the guest through Traefik, move it to `dns_custom_records` and run the AdGuard play one resolver at a time. Never rename it: it is every client's `redirect_uri` and token issuer host. Client hosts and their containers must use these resolvers, or they cannot reach the issuer.
+
 ## Rebuild or rollback
 
 1. Apply the `terraform/homelab/stacks/dns` Stack.

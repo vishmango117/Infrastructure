@@ -1,0 +1,66 @@
+---
+# First deployment only (-e compose_services_keycloak_bootstrap_users=true): create an administrator and the owner's regular
+# account in each platform realm, from the gitignored private vars. The script runs inside the container,
+# skips users that exist (a re-run resets nothing), and the secrets travel as environment variables, never
+# on a command line and never in the log (no_log).
+- name: Keycloak is ready
+  ansible.builtin.uri:
+    url: http://127.0.0.1:9000/health/ready
+    status_code: 200
+  register: compose_services_keycloak_ready
+  retries: 60
+  delay: 10
+  until: compose_services_keycloak_ready.status == 200
+  when: not ansible_check_mode
+
+- name: Realm administrators and owner accounts (created once)
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - -i
+      - -e
+      - KC_ADMIN_USER
+      - -e
+      - KC_ADMIN_PASSWORD
+      - -e
+      - KC_REALM_ADMIN_EMAIL
+      - -e
+      - KC_OWNER_EMAIL
+      - -e
+      - KC_PW_MERIDIAN_ADMIN
+      - -e
+      - KC_PW_MERIDIAN_USER
+      - -e
+      - KC_PW_DATAPLATFORM_ADMIN
+      - -e
+      - KC_PW_DATAPLATFORM_USER
+      - -e
+      - KC_PW_HOMELAB_ADMIN
+      - -e
+      - KC_PW_HOMELAB_USER
+      - keycloak
+      - bash
+      - -s
+    stdin: "{{ lookup('ansible.builtin.file', 'keycloak/bootstrap-users.sh') }}"
+  environment:
+    KC_ADMIN_USER: "{{ compose_services_keycloak_bootstrap_admin_user }}"
+    KC_ADMIN_PASSWORD: "{{ keycloak_admin_password }}"
+    KC_REALM_ADMIN_EMAIL: "{{ keycloak_realm_admin_email }}"
+    KC_OWNER_EMAIL: "{{ keycloak_owner_email }}"
+    KC_PW_MERIDIAN_ADMIN: "{{ keycloak_initial_passwords.meridian.admin }}"
+    KC_PW_MERIDIAN_USER: "{{ keycloak_initial_passwords.meridian.user }}"
+    KC_PW_DATAPLATFORM_ADMIN: "{{ keycloak_initial_passwords.dataplatform.admin }}"
+    KC_PW_DATAPLATFORM_USER: "{{ keycloak_initial_passwords.dataplatform.user }}"
+    KC_PW_HOMELAB_ADMIN: "{{ keycloak_initial_passwords.homelab.admin }}"
+    KC_PW_HOMELAB_USER: "{{ keycloak_initial_passwords.homelab.user }}"
+  register: compose_services_keycloak_users
+  changed_when: "'created' in compose_services_keycloak_users.stdout"
+  when: not ansible_check_mode
+  no_log: true
+
+# The script prints only `created|exists <realm>/<admin|user>`; no value from the private vars.
+- name: Which users were created
+  ansible.builtin.debug:
+    var: compose_services_keycloak_users.stdout_lines
+  when: not ansible_check_mode

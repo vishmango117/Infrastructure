@@ -1,0 +1,82 @@
+---
+# Keycloak extras for the `keycloak` project (change keycloak-central-sso): the realm definitions the
+# container imports, and the nightly database dump. Included from main.yml before the projects start.
+- name: Keycloak realm definitions directory
+  ansible.builtin.file:
+    path: "{{ compose_services_root }}/keycloak/realms"
+    state: directory
+    owner: "{{ compose_services_owner }}"
+    group: "{{ compose_services_owner }}"
+    mode: "0755"
+
+# Realm settings only: no users, no passwords, no client secrets. Keycloak imports a realm only when it does
+# not exist, so a later change here never resets a live realm. The container's user needs to read them.
+- name: Keycloak realm definitions
+  ansible.builtin.copy:
+    src: "keycloak/realms/{{ item }}.json"
+    dest: "{{ compose_services_root }}/keycloak/realms/{{ item }}.json"
+    owner: "{{ compose_services_owner }}"
+    group: "{{ compose_services_owner }}"
+    mode: "0644"
+  loop: "{{ compose_services_keycloak_realms }}"
+
+- name: Keycloak dump directory
+  ansible.builtin.file:
+    path: "{{ compose_services_root }}/keycloak/backups"
+    state: directory
+    owner: "{{ compose_services_owner }}"
+    group: "{{ compose_services_owner }}"
+    mode: "0750"
+
+- name: Keycloak nightly dump script
+  ansible.builtin.template:
+    src: keycloak/db-dump.sh.j2
+    dest: /usr/local/sbin/keycloak-db-dump
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Keycloak nightly dump service
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/keycloak-db-dump.service
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Keycloak database dump (change keycloak-central-sso)
+      After=docker.service
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/sbin/keycloak-db-dump
+  notify: Reload systemd for keycloak
+
+- name: Keycloak nightly dump timer
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/keycloak-db-dump.timer
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Nightly Keycloak database dump
+
+      [Timer]
+      OnCalendar=*-*-* 03:15:00
+      RandomizedDelaySec=5m
+      Persistent=true
+
+      [Install]
+      WantedBy=timers.target
+  notify: Reload systemd for keycloak
+
+- name: Flush handlers so the timer unit is known
+  ansible.builtin.meta: flush_handlers
+
+- name: Keycloak nightly dump timer enabled
+  ansible.builtin.systemd_service:
+    name: keycloak-db-dump.timer
+    enabled: true
+    state: started
+  when: not ansible_check_mode

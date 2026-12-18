@@ -20,6 +20,7 @@ Every Role below is managed by Terraform except the NAS, which has its own chang
 | remote-access | Standard VM (Live) | `remote-access` | older | yes (imported) | yes |
 | finance | Standard VM | `finance` | cloud-init | yes (rebuilt from the Golden image) | Baseline and Docker |
 | k3s-main | 3 Standard VMs (one control plane, two workers); all stopped, start at boot off | `k3s-main` | cloud-init | yes (created) | yes |
+| keycloak | Standard VM (`keycloak-01`, Micro-plus: 2 cores, 2 GiB, 16 GB, second node) | `keycloak` | cloud-init | yes (new) | Baseline, Docker, `keycloak` and `traefik` projects, Tailscale (reach and SSH only); central identity server, see `keycloak.md` |
 | monitoring | Standard VM (`monitoring-01`, 2 cores, 2 GiB, 32 GB, second node) | `monitoring` | cloud-init | yes (created) | Baseline, Docker, `observability` project |
 | controller | Standard VM (Live) | `controller` | older | yes (imported) | Baseline only |
 | data-platform | Standard VM (Live) | `data-platform` | older | yes (imported) | Baseline only |

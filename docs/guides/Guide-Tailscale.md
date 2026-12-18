@@ -7,7 +7,7 @@ tags: [guide, tailscale, network]
 Tailscale joins your devices into a private network, a tailnet. Each device gets an address in `100.64.0.0/10` and a MagicDNS name.
 
 ## Where it runs
-Guests `ai-sandbox-03`, `bastion-01` and `monitoring-01` (plus the resolvers and the media guest). Role: `tailscale`. Other guests joined by hand. See [[Guide-Model-Gateway-and-Tailscale]].
+Guests `ai-sandbox-03`, `bastion-01`, `monitoring-01` and `keycloak-01` (plus the resolvers and the media guest). Role: `tailscale`. On `keycloak-01` Tailscale is for reach and SSH only (host name `keycloak`): nothing is published with `tailscale serve` or Funnel, and the machine and the tailnet must never be renamed, because Keycloak's own name is `sso.<home domain>`, not a tailnet name (`keycloak.md`). Other guests joined by hand. See [[Guide-Model-Gateway-and-Tailscale]].
 
 ## Join with the role
 1. Put a reusable auth key in a gitignored vars file (`tailscale_auth_key`), for example a file in `/tmp` with mode 600. Do not put it on the command line.

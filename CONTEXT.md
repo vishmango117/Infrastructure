@@ -32,6 +32,22 @@ _Avoid_: function, type, service (for a VM)
 A named size of compute resources (cores, memory, disk) a Role is provisioned with.
 _Avoid_: tier, flavour, template (for sizing)
 
+**Size tier**:
+One of the owner's named sizes for a new guest (Micro, Micro-plus, Small, Medium, Medium with upsized storage, Large). A tier with a matching Profile uses it; the others set `cores`, `memory` and `disk_size` in the Stack. See `docs/homelab-vm-shapes.md`.
+_Avoid_: size class, flavour
+
+**Keycloak**:
+The central identity server (guest `keycloak-01`), the one OpenID Connect issuer for the homelab's services, reached at `https://sso.<home domain>` from the LAN and the tailnet.
+_Avoid_: SSO server, auth server
+
+**Realm**:
+A Keycloak tenant with its own users, clients and roles. The server has `meridian`, `dataplatform` and `homelab` for services, and `master` for administering the server.
+_Avoid_: tenant, domain
+
+**Issuer**:
+The URL a token names as its origin, `https://sso.<home domain>/realms/<realm>`. Clients accept tokens only from the issuer they are configured with, so the name never changes.
+_Avoid_: auth URL, identity URL
+
 **Golden image**:
 The Ubuntu LTS Proxmox template every standard VM is cloned from.
 _Avoid_: template (unqualified), base image

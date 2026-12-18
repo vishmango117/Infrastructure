@@ -27,3 +27,6 @@ flowchart LR
 - The oauth2-proxy cookie secret is a raw string of exactly 16, 24 or 32 bytes. A base64 value is rejected.
 - The token issuer is fixed. The host name you use in the browser must match the configured SSO host.
 - Container DNS needs UDP and TCP port 53 allowed from the container networks.
+
+## Central Keycloak
+The homelab has one central Keycloak at `https://sso.<home domain>` with the realms `meridian`, `dataplatform` and `homelab`. New services sign in there: see `keycloak.md` and `Guide-Keycloak.md`. DSH keeps its own Keycloak until a separate change moves it.
