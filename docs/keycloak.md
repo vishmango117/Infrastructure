@@ -83,17 +83,20 @@ Create a temporary administrator from the guest's console, sign in, fix the acco
 
 ```sh
 read -rs KC_RECOVERY_PW && export KC_RECOVERY_PW KC_RECOVERY_USER=recovery
-sudo -E docker exec -e KC_RECOVERY_USER -e KC_RECOVERY_PW keycloak \
-  /opt/keycloak/bin/kc.sh bootstrap-admin user --no-prompt \
+cd /srv/services/keycloak
+sudo --preserve-env=KC_RECOVERY_USER,KC_RECOVERY_PW docker compose run --rm --no-deps \
+  -e KC_RECOVERY_USER -e KC_RECOVERY_PW \
+  --entrypoint /opt/keycloak/bin/kc.sh keycloak \
+  bootstrap-admin user --no-prompt \
   --username:env=KC_RECOVERY_USER --password:env=KC_RECOVERY_PW
 unset KC_RECOVERY_PW
 ```
 
-Keycloak must be reachable by SSH tunnel or the normal name afterwards; delete the `recovery` user in `master` when done.
+`docker compose run` starts a one-off container from the same image and database without publishing ports; do not use `docker exec`: the command boots a server and the running Keycloak already holds ports 8080 and 9000. `sudo -E` is ignored on this guest, so pass the two variables with `--preserve-env` (values only travel as `-e NAME`, never on the command line). Keycloak must be reachable by SSH tunnel or the normal name afterwards; delete the `recovery` user in `master` when done (it is created with the `admin` role).
 
 ## Monitoring
 
-The service catalog lists `keycloak` (tier 1): the OIDC discovery document at the `sso` name, with the certificate-expiry alert (`CertificateExpiresSoon`, under 14 days left). It stays `expect: planned` until the name answers.
+The service catalog lists `keycloak` (tier 1) and `keycloak-01` (tier 1, ICMP and in-guest metrics): the OIDC discovery document at the `sso` name, with the certificate-expiry alert (`CertificateExpiresSoon`, under 14 days left). The `sso` name answers, so the service is `expect: up`; stopping the Keycloak container turns the probe down and starting it turns the probe back up (checked 2026-12-19).
 
 ## Exposure
 

@@ -13,6 +13,7 @@ All of these run as Docker Compose projects. See [[Guide-Docker-and-Compose]].
 | coreservices | `photo` | Immich (photos) with Postgres, Valkey, machine learning |
 | monitoring-01 | `observability` | Prometheus, blackbox_exporter, Proxmox and PBS exporters, Grafana (see `docs/monitoring.md`) |
 | dns (two guests) | `routing_dns` | AdGuard Home resolver and Traefik |
+| keycloak-01 | `keycloak`, `traefik` | Central Keycloak (identity server, realms, Postgres 16); Traefik is the only way in |
 | gameservices | `games` | Minecraft server, Satisfactory server |
 | gameservices | `routing_cloudflare` | Traefik with Cloudflare DNS |
 | remote-access | `rustdesk` | RustDesk server (remote desktop relay) |

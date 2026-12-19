@@ -24,7 +24,7 @@ dns_custom_records:
   - host: example-host
     target: example target guest or service (free text, shown in the vault note)
     lan_ip: 192.0.2.10
-    ts_ip: 100.64.0.10 # optional; omit for LAN-only records
+    ts_ip: 100.x.y.z # optional; omit for LAN-only records
 
 dns_planned_records:
   # The central Keycloak (change keycloak-central-sso). Planned until https://sso.<domain> answers through

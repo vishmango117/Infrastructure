@@ -29,9 +29,9 @@ monitoring_services:
   - {name: proxmox-mcrnpve, check: https, target: mcrnpve, port: 8006, valid: [200, 301, 302, 401], expect: up, tier: 1, vm: mcrnpve, node: mcrnpve, stack: ""}
   - {name: nas-smb, check: tcp, target: nas, port: 445, expect: up, tier: 1, vm: BarbPiccola-NAS, node: pve, stack: ""}
   - {name: nas-web, check: https, target: nas, valid: [200, 301, 302], expect: up, tier: 1, vm: BarbPiccola-NAS, node: pve, stack: ""}
-  # Central Keycloak (change keycloak-central-sso): the OIDC discovery document at the one issuer name. `planned`
-  # until the sso record is promoted and Traefik answers; then set expect: up (task 7.4). Tier 1: every sign-in depends on it.
-  - {name: keycloak, check: https, target: sso, hostname: sso, path: /realms/master/.well-known/openid-configuration, valid: [200], expect: planned, tier: 1, vm: keycloak-01, node: mcrnpve, stack: keycloak}
+  # Central Keycloak (change keycloak-central-sso): the OIDC discovery document at the one issuer name.
+  # Tier 1: every sign-in depends on it. The sso record is promoted and Traefik answers (task 7.4).
+  - {name: keycloak, check: https, target: sso, hostname: sso, path: /realms/master/.well-known/openid-configuration, valid: [200], expect: up, tier: 1, vm: keycloak-01, node: mcrnpve, stack: keycloak}
   # --- tier 2 -------------------------------------------------------------------------------
   - {name: dns-01, check: dns, target: dns1, expect: up, tier: 2, vm: DNS-01, node: pve, stack: routing_dns, pair: dns}
   - {name: dns-02, check: dns, target: dns2, expect: up, tier: 2, vm: DNS-02, node: mcrnpve, stack: routing_dns, pair: dns}
@@ -74,7 +74,7 @@ monitoring_machines:
   - {name: azuredragon, check: icmp, target: azuredragon, expect: up, tier: 2, vm: AzureDragon-Ansible, node: mcrnpve, inventory: azuredragon_ansible}
   - {name: bastion-01, check: icmp, target: bastion-01, expect: up, tier: 2, vm: bastion-01, node: mcrnpve, inventory: bastion_01}
   - {name: pbs-01, check: icmp, target: pbs-01, expect: up, tier: 2, vm: pbs-01, node: mcrnpve, inventory: pbs_01}
-  - {name: keycloak-01, check: icmp, target: keycloak-01, expect: planned, tier: 1, vm: keycloak-01, node: mcrnpve, inventory: keycloak_01, cadvisor: true}
+  - {name: keycloak-01, check: icmp, target: keycloak-01, expect: up, tier: 1, vm: keycloak-01, node: mcrnpve, inventory: keycloak_01, cadvisor: true}
   - {name: rocinante, check: icmp, target: rocinante, expect: up, tier: 2, vm: Rocinante-MediaServices, node: pve, inventory: rocinante_mediaservices, cadvisor: true}
   - {name: ai-sandbox-01, check: icmp, target: ai-sandbox-01, expect: up, tier: 2, vm: ai-sandbox-01, node: pve, inventory: ai_sandbox_01, cadvisor: true}
   - {name: ai-sandbox-03, check: icmp, target: ai-sandbox-03, expect: up, tier: 2, vm: ai-sandbox-03, node: pve, inventory: ai_sandbox_03, cadvisor: true}
