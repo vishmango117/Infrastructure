@@ -39,4 +39,6 @@ The file wins. A managed name changed only in the admin page is removed at the n
 
 Set the Tailscale client's On-Demand setting to disconnect on the home Wi-Fi, so a device at home keeps querying the LAN path.
 
+If Tailscale stays connected at home, the device's queries for the home domain go through Split DNS to the resolvers' Tailscale addresses, so dual-network names answer their Tailscale address and LAN-only names still answer the LAN address. Both work. Checked 2026-12-19 from the home LAN with Tailscale connected: the shared names answered Tailscale addresses and Grafana opened through the tailnet with a valid certificate. The only cost is that traffic to those services takes the tailnet path instead of the LAN.
+
 See [[adguard-dns]] for the runbook and [[recovery-runbook]] for restore.

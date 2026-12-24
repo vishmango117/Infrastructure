@@ -40,16 +40,14 @@ The masterlist wins. A rewrite or managed-rule change made only in the admin pag
 
 ## Deploy from off the home LAN
 
-Ansible runs from the controller (`AzureDragon-Ansible`), which holds the per-Role keys. At home, SSH to it over the LAN. Away from home, reach the controller through the on-demand Tailscale container on the Mac (the vault's `Decision-OnDemand-Tailnet-Access` note holds the container procedure: `tailscale-b-ondemand`, image `tailscale/tailscale`, userspace mode, SOCKS5 on loopback port 1055, single-use one-hour auth key minted from the Tailscale OAuth client — `TS_PVE_ACCESS_CLIENTID` / `TS_PVE_ACCESS_CLIENTSECRET` in the operator profile `.env`, never committed):
+Ansible runs from the controller (`AzureDragon-Ansible`), which holds the per-Role keys. At home, SSH to it over the LAN. Away from home, use the Mac's own Tailscale client (the main tailnet, the one that holds the controller, the bastion and the guests):
 
 ```sh
-# Start the on-demand container (per the vault note), then reach the controller:
-ssh -o ProxyCommand='nc -X 5 -x 127.0.0.1:1055 %h %p' administrator@<controller-tailnet-address>
-# Run the playbook from the controller as usual, then stop the container:
-podman rm -f tailscale-b-ondemand
+ssh ts-azuredragon                # the managed ssh alias; or ssh administrator@<controller>.<domain> once Split DNS answers
+# run the playbook from the controller as usual
 ```
 
-Once Split DNS is live, `ssh <controller>.<domain>` resolves through the proxy too, with no raw address in the command. The auth key is single-use and valid for one hour; the ephemeral node is gone when the container stops.
+The on-demand Tailscale container (`tailscale-b-ondemand`, the vault's `Decision-OnDemand-Tailnet-Access`) is **not** a way to reach the controller. It joins a different tailnet, the one that holds the Proxmox host, so the controller is not one of its peers and Split DNS for the home domain is not set there. Checked 2026-12-19: its peer list held only the Proxmox host and personal devices, a shared name through its `socks5h` proxy failed, and a connection to the controller's Tailscale address only succeeded because the Mac's own Tailscale carried it. Use the container to reach Proxmox. Its key is single-use and valid for one hour, and the ephemeral node is gone from the tailnet when the container stops (checked the same day).
 
 ## The `sso` record (central Keycloak)
 

@@ -5,6 +5,7 @@
 - Require MFA for administrative and cloud accounts where available.
 - Remove or disable unused accounts and services.
 - `ai-sandbox-03` runs Rakazo. Its supervisor holds the Docker socket, so a bot escape owns that guest. The guest holds no production data. Bot computers start with restricted egress, and sign-up is limited to an allowlist. See `docs/rakazo.md`.
+- `ai-sandbox-01` also runs Hermes Agent natively as a dedicated unprivileged local account `hermes`: no sudo, no `docker`, `podman`, `adm` or `lxd` groups, key-only SSH with the Hermes Role key (`/etc/ssh/sshd_config.d/99-hermes.conf`), and a systemd user slice capped at `MemoryMax=3G` with `CPUWeight=50`. It cannot change DSH, its containers or the firewall.
 - `keycloak-01` runs the central Keycloak (`keycloak.md`). Its realm administrators (`realm-admin`) and the `master` administrator must use a second factor; the `master` realm is for administering the server only; the temporary bootstrap administrator is deleted after the first named administrator works. The admin console shares the `sso` name with the realms, so it is reachable from the LAN and from every tagged tailnet device: the second factor, brute-force protection and strong passwords are the protection. Nothing is published to the internet (no public record, no router rule, no Funnel).
 
 ## Secrets management
@@ -25,3 +26,4 @@ Record supported versions, update cadence, maintenance windows, and rollback str
 ## Exposure review
 Maintain an inventory of externally reachable services, firewall rules, and the justification for each exposure.
 - Rakazo web on `ai-sandbox-03`: published on the LAN address only (Docker-published ports bypass `ufw`) and over tailnet HTTPS with `tailscale serve`. The LAN origin is plain HTTP, for testing. No public path, no Funnel.
+- Hermes Agent on `ai-sandbox-01`: no network listener and no new firewall rule. The gateway's only socket is a loopback ephemeral port; Hermes Desktop reaches it through an SSH connection as `hermes` (`Host aisandbox01-hermes`, LAN first then tailnet, ControlMaster). No webapp, Tailscale Serve or public path.

@@ -77,8 +77,8 @@
 
 - [x] 12.1 At home on the LAN: every deployed shared name answers its LAN address and the services open as before (`rocinante` and its five service names, `dsh`, `rakazo`, `nas`, `pbs-01`). Verify with `dig` against both resolvers plus one browser check per Traefik-fronted name.
 - [ ] 12.2 Away from home over the tailnet: dual-network names answer their Tailscale addresses (`rocinante`, `jellyfin`, `books`, `immich`, `grafana`, `dsh`, `keycloak.dsh`, `rakazo`, the model gateway, the controller, the bastion); LAN-only names still answer their LAN address (`nas`, `pbs-01`, `meridian`, `k3s-control-01`). Verify by query and by opening one service per group.
-- [ ] 12.3 Names that must not answer: no planned name resolves on either resolver (NXDOMAIN or no answer), and every `.ts.` name still answers its Tailscale address from both networks. Verify with a query list covering one planned name per group and every `.ts.` name.
-- [ ] 12.4 Tailscale left connected at home (before the On-Demand automation is set): confirm the shared names still answer — with Tailscale addresses — and one service opens through the tailnet. Verify once from the home LAN with Tailscale connected, and record the behavior in the AdGuard guide.
+- [x] 12.3 Names that must not answer: no planned name resolves on either resolver (NXDOMAIN or no answer), and every `.ts.` name still answers its Tailscale address from both networks. Verify with a query list covering one planned name per group and every `.ts.` name.
+- [x] 12.4 Tailscale left connected at home (before the On-Demand automation is set): confirm the shared names still answer — with Tailscale addresses — and one service opens through the tailnet. Verify once from the home LAN with Tailscale connected, and record the behavior in the AdGuard guide.
 - [ ] 12.5 Names through the on-demand proxy: with Split DNS live (11.3), resolve the controller by its shared name through the on-demand container's `socks5h` proxy. Verify `ssh <controller>.<domain>` answers off-LAN with no raw address in the command.
 
 ## 13. Vault export and documentation

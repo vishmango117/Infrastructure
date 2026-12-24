@@ -28,7 +28,7 @@ How to rebuild the Homelab after a total loss, in dependency order. For each Rol
 | 12 | windows-desktop | 0, 3 | `windows-desktop` | none | Install Windows from its installer image and attach the drivers disc by hand |
 | 12a | cs-test (optional, throwaway) | 0, 1, 2, 3 | `cs-test` | `site.yml --limit cs_test` | Give it an address the production coreservices guest does not use |
 | 13 | media (planned) | 0, 1, 2, 3, 5 | none yet (a new cloud-init Standard VM) | none yet | The old media guest was lost; this Role is built new, with no data restore |
-| 14 | ai-sandbox-02 (Hermes) | 0, 1, 2, 3, 5 | `ai-sandbox-02` | `site.yml --limit ai_sandbox_02 -e live_apply=true` | Restore `/srv/services/hermes/data` from backup; fill provider key and dashboard secrets; dashboard is LAN-only |
+| 14 | Hermes Agent (on `ai-sandbox-01`) | 0, 1, 2, 3, 5 | `ai-sandbox-01` (shared with DSH) | `site.yml --limit ai_sandbox_01 --tags hermes -e live_apply=true` | Reinstall through the `hermes_agent` role; restore `/home/hermes/.hermes` from an archive and the provider key from `private.yml`; Desktop connects over SSH with the Hermes Role key and `Host aisandbox01-hermes`. No web listener |
 | 15 | ai-sandbox-03 (Rakazo) | 0, 1, 2, 3, 5 | `ai-sandbox-03` | `site.yml --limit ai_sandbox_03 -e live_apply=true` | Needs the Tailscale admin settings, an auth key and `private.yml` (keep `rakazo_encryption_key` from the old guest). Restore the `rakazo` Docker volumes from your archive. See `docs/rakazo.md` |
 
 ## What Terraform covers, per special guest

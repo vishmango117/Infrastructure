@@ -22,6 +22,24 @@
 4. Run health checks and validate expected behavior.
 5. Record outcome and update relevant documentation.
 
+## Growing a shared guest
+
+`ai-sandbox-01` is a Live VM shared by the DSH stack and Hermes Agent. Its size (`cores`, `memory`, `disk_size`) comes from variables in the Stack's gitignored `terraform.tfvars`; the Hermes account also has its own systemd ceiling (`hermes_agent_memory_max`, default 3G).
+
+Thresholds, measured on the guest (never estimated):
+- **Memory:** available memory stays below 1.5 GiB in three checks at least one hour apart.
+- **Disk:** root filesystem use exceeds 80 percent.
+- **CPU:** 15-minute load average stays above the guest's vCPU count in three checks at least one hour apart.
+
+Growth procedure:
+1. Attach the three measurements (with timestamps) to the request.
+2. On the operator machine run `python3 ~/.hermes/profiles/infrastructure/skills/devops/homelab-tailnet-access/scripts/pve_headroom.py` and record the node's free memory and swap in use. If the increase would leave under 1 GiB free on the node, stop and ask the owner what to free; apply nothing.
+3. In the controller's Stack `terraform.tfvars` change only the one variable (`cores`, `memory` or `disk_size`).
+4. Run a plan from a scratch copy of the tree, for example with `tf_run.py ai-sandbox-01 plan -detailed-exitcode`. The plan must show exactly one in-place update on this guest and no create or destroy. If the Stack's `pm_api_token` in tfvars is stale (HTTP 401), override it for the plan from the vault note rather than editing the file unless the owner asks.
+5. If the plan reports a restart is needed, apply only in an owner-approved window: the guest runs DSH and Hermes.
+6. Apply, then for a disk increase extend the root filesystem on the guest (`growpart` and `resize2fs`). Never shrink the disk.
+7. Verify with a second `plan -detailed-exitcode` (exit 0), and `free -m` / `df -h /` on the guest; confirm DSH containers and `hermes-gateway.service` are running.
+
 ## Incident log template
 - Date/time and timezone:
 - Reporter:
