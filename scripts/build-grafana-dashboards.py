@@ -52,9 +52,11 @@ def tgt(expr, legend="", instant=False, fmt="time_series", ref="A"):
             "range": not instant, "format": fmt}
 
 
-def stat(title, targets, mappings=None, unit=None, text_mode="value_and_name", desc="", thresholds=None, links=None):
+def stat(title, targets, mappings=None, unit=None, text_mode="value_and_name", desc="", thresholds=None, links=None, no_value=None):
     fd = {"mappings": mappings or [], "color": {"mode": "thresholds"},
           "thresholds": {"mode": "absolute", "steps": thresholds or [{"color": "green", "value": None}]}}
+    if no_value:
+        fd["noValue"] = no_value
     if unit:
         fd["unit"] = unit
     if links:
@@ -80,8 +82,10 @@ def ts(title, targets, unit=None, desc="", stack=False, maxv=None, no_value=None
                         "tooltip": {"mode": "multi", "sort": "desc"}}}
 
 
-def bargauge(title, targets, unit=None, desc="", maxv=None):
+def bargauge(title, targets, unit=None, desc="", maxv=None, no_value=None):
     fd = {"color": {"mode": "continuous-GrYlRd"}}
+    if no_value:
+        fd["noValue"] = no_value
     if unit:
         fd["unit"] = unit
     if maxv is not None:
@@ -182,7 +186,7 @@ def by_vm():
                text_mode="value"), 6, 4, 6, False)
     b.add(stat("Proxmox node", [tgt('pve_guest_info{name="$vm"}', "{{node}}", instant=True)], text_mode="name"), 6, 4, 12, False)
     b.add(stat("Uptime", [tgt('time() - node_boot_time_seconds{vm="$vm"}', "", instant=True)], unit="s",
-               text_mode="value"), 6, 4, 18)
+               text_mode="value", no_value="No in-guest agent on this guest"), 6, 4, 18)
     b.row("Hypervisor view (every guest, with or without an agent)")
     j = '* on (id) group_left (name) pve_guest_info{name="$vm"}'
     b.add(ts("CPU (hypervisor)", [tgt(f'pve_cpu_usage_ratio {j}', "cpu")], "percentunit", maxv=1), 8, 7, 0, False)
@@ -198,16 +202,17 @@ def by_vm():
     b.add(ts("Memory and swap", [
         tgt('1 - node_memory_MemAvailable_bytes{vm="$vm"} / node_memory_MemTotal_bytes{vm="$vm"}', "memory used"),
         tgt('1 - node_memory_SwapFree_bytes{vm="$vm"} / (node_memory_SwapTotal_bytes{vm="$vm"} > 0)', "swap used", ref="B")],
-        "percentunit", maxv=1), 6, 7, 6, False)
+        "percentunit", maxv=1, no_value="No in-guest agent on this guest"), 6, 7, 6, False)
     b.add(ts("Load", [tgt('node_load1{vm="$vm"}', "1m"), tgt('node_load5{vm="$vm"}', "5m", ref="B")], no_value="No in-guest agent on this guest"), 6, 7, 12, False)
     b.add(ts("Network", [tgt('sum(rate(node_network_receive_bytes_total{vm="$vm", device!~"lo|veth.*|docker.*|br-.*"}[5m]))', "in"),
                          tgt('sum(rate(node_network_transmit_bytes_total{vm="$vm", device!~"lo|veth.*|docker.*|br-.*"}[5m]))', "out", ref="B")],
-             "Bps"), 6, 7, 18)
+             "Bps", no_value="No in-guest agent on this guest"), 6, 7, 18)
     b.add(bargauge("Filesystems used", [tgt(
         '1 - node_filesystem_avail_bytes{vm="$vm", fstype!~"tmpfs|overlay|squashfs|nsfs"} / node_filesystem_size_bytes{vm="$vm", fstype!~"tmpfs|overlay|squashfs|nsfs"}',
-        "{{mountpoint}}", instant=True)], "percentunit", maxv=1), 12, 6, 0, False)
-    b.add(stat("Failed systemd units", [tgt('sum(node_systemd_unit_state{vm="$vm", state="failed"}) or vector(0)', "", instant=True)],
-               thresholds=[{"color": "green", "value": None}, {"color": "red", "value": 1}], text_mode="value"), 12, 6, 12)
+        "{{mountpoint}}", instant=True)], "percentunit", maxv=1, no_value="No in-guest agent on this guest"), 12, 6, 0, False)
+    b.add(stat("Failed systemd units", [tgt('sum(node_systemd_unit_state{vm="$vm", state="failed"}) or (count(up{job="node", vm="$vm"} == 1) * 0)', "", instant=True)],
+               thresholds=[{"color": "green", "value": None}, {"color": "red", "value": 1}], text_mode="value",
+               no_value="No in-guest agent on this guest"), 12, 6, 12)
     b.row("Containers on this guest (cAdvisor)")
     b.add(ts("Container CPU (cores)", [tgt('sum by (name) (rate(container_cpu_usage_seconds_total{vm="$vm"}[5m]))', "{{name}}")],
              no_value="No containers (not a Docker host, or no cAdvisor)"),

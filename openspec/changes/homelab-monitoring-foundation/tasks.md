@@ -58,7 +58,7 @@
 - [x] 9.3 Deploy Traefik on monitoring-01, prove the DNS challenge on Let's Encrypt staging, then issue the real wildcard certificate; Grafana is served on 443 and its port 3000 is closed (loopback only, probes and firewall moved).
 - [x] 9.4 Run node_exporter as a container on monitoring-01 (`baseline_node_exporter_mode: container`), remove the native package, verify metric parity including the systemd collector.
 - [x] 9.5 Document the convention (`Guide-Docker-and-Compose.md`, `monitoring.md`) and update the Decision note and Access-Links in the vault.
-- [ ] 9.6 Owner: Split DNS for the home domain in the tailnet admin console (done 2026-12-16), then confirm the name opens from the Mac after a DNS cache flush.
+- [x] 9.6 Owner: Split DNS for the home domain in the tailnet admin console (done 2026-12-16), then confirm the name opens from the Mac after a DNS cache flush.
 
 ## Workflow follow-up
 
