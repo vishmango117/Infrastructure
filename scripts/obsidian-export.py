@@ -146,7 +146,8 @@ for stack in sorted(STACKS.iterdir()):
     state = stack / "terraform.tfstate"
     if stack.name.startswith("_") or not state.exists():
         continue
-    main = (stack / "main.tf").read_text()
+    main_file = stack / "main.tf"
+    main = main_file.read_text() if main_file.exists() else ""
     shape = (re.search(r"modules/(vm-[a-z]+)", main) or [None, "custom"])[1]
     for res in json.loads(state.read_text()).get("resources", []):
         if res.get("type") != "proxmox_virtual_environment_vm":
@@ -189,7 +190,6 @@ def lan_of(stack):
 
 private = load(INV / "group_vars" / "all" / "private.yml")
 connection = load(INV / "connection.yml")
-hermes = load(INV / "host_vars" / "ai_sandbox_02.yml")
 dsh = {}
 dsh_host = next((r["inv"] for r in rows if r["stack"] == "ai-sandbox-01"), {})
 for line in ssh_read(dsh_host, "sudo sh -c 'for f in client-token sso-admin-password sso-operator-password; "
@@ -221,17 +221,12 @@ for r in rows:
                      f"`{v['ansible_ssh_private_key_file']}` |")
 lines += ["", "Only guests with a key in `ansible/inventory/connection.yml` appear. Key contents are never recorded.", ""]
 
-hermes_lan, dsh_lan = lan_of("ai-sandbox-02"), lan_of("ai-sandbox-01")
+dsh_lan = lan_of("ai-sandbox-01")
 creds = [
-    ("Proxmox API", endpoint, "API token", endpoint and tfvar("ai-sandbox-02", "pm_api_token"), "`terraform.tfvars` in each Stack"),
-    ("Hermes dashboard", f"http://{hermes_lan}:9119", hermes.get("hermes_dashboard_username"),
-     private.get("hermes_dashboard_password"), "`private.yml` `hermes_dashboard_password`"),
-    ("Hermes dashboard session secret", "", "", private.get("hermes_dashboard_secret"), "`private.yml` `hermes_dashboard_secret`"),
-    ("Hermes API server key (off by default)", f"http://{hermes_lan}:8642", "bearer", private.get("hermes_api_server_key"),
-     "`private.yml` `hermes_api_server_key`"),
+    ("Proxmox API", endpoint, "API token", endpoint and tfvar("ai-sandbox-01", "pm_api_token"), "`terraform.tfvars` in each Stack"),
     ("Model gateway (strata)", private.get("dsh_strata_base_url"), "bearer", private.get("dsh_strata_api_key"),
      "`private.yml` `dsh_strata_api_key`"),
-    ("Hermes model key (same gateway)", "", "bearer", private.get("hermes_model_api_key"), "`private.yml` `hermes_model_api_key`"),
+    ("Hermes model key (DeepSeek, for the ai-sandbox-01 install)", "", "bearer", private.get("hermes_model_api_key"), "`private.yml` `hermes_model_api_key`"),
     ("DSH web UI (SSO)", f"http://{dsh_lan}:8443", "operator", on_guest("sso-operator-password"), "`/opt/dsh/credentials/sso-operator-password`"),
     # A Keycloak administrator login is never exported (change keycloak-central-sso): only where it lives.
     ("Keycloak admin (DSH)", f"http://{dsh_lan}:18081", "admin", "(not exported)", "`/opt/dsh/credentials/sso-admin-password` on the guest"),
@@ -276,8 +271,9 @@ dns_lines = [
     "|---|---|---|---|---|---|",
 ]
 for r in records:
-    name = f"{r['host']}.{domain}"
-    ts_name = f"{r['host']}.ts.{domain}" if r.get("ts_ip") else ""
+    # host '@' is the bare home domain itself (the Proxmox cluster head); it never has a .ts. name
+    name = domain if r["host"] == "@" else f"{r['host']}.{domain}"
+    ts_name = f"{r['host']}.ts.{domain}" if r.get("ts_ip") and r["host"] != "@" else ""
     dns_lines.append(f"| {cell(r['host'])} | {cell(r.get('target') or '')} | {cell(name)} | {cell(r['lan_ip'])} | "
                      f"{cell(ts_name)} | {cell(r.get('ts_ip') or '')} |")
 dns_lines += [
@@ -302,6 +298,11 @@ dns_lines += [
 copied = 0
 for src, dest in (("docs", "Reference"), ("docs/guides", "Guides")):
     files = sorted((ROOT / src).glob("*.md"))
+    if files:
+        (out / dest).mkdir(exist_ok=True)
+        for f in files:
+            shutil.copyfile(f, out / dest / f.name)
+        copied += len(files)
 
 
 def _strings(value):
@@ -325,9 +326,4 @@ if _kc_secrets:
         if any(s in _text for s in _kc_secrets):
             _note.unlink()
             sys.exit(f"refusing: {_note.name} carried a value from group_vars/keycloak/private.yml; the note was removed")
-    if files:
-        (out / dest).mkdir(exist_ok=True)
-        for f in files:
-            shutil.copyfile(f, out / dest / f.name)
-        copied += len(files)
 print(f"wrote {len(rows)} guests and {copied} docs to {out}")
