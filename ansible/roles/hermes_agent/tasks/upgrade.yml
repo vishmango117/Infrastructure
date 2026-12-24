@@ -1,0 +1,29 @@
+---
+# Deliberate upgrade path: only runs when hermes_agent_upgrade is true (for example -e hermes_agent_upgrade=true
+# --tags hermes). Always archives the Hermes home directory before updating.
+- name: Create the Hermes backup directory
+  ansible.builtin.file:
+    path: "{{ hermes_agent_backup_dir }}"
+    state: directory
+    mode: "0700"
+
+- name: Archive the Hermes home directory before upgrading
+  ansible.builtin.command:
+    argv:
+      - tar
+      - -czf
+      - "{{ hermes_agent_backup_dir }}/hermes-home-{{ inventory_hostname }}-{{ ansible_date_time.iso8601_basic_short }}.tgz"
+      - -C
+      - "{{ hermes_agent_home }}"
+      - .hermes
+  changed_when: true
+
+- name: Upgrade Hermes Agent for the Hermes account
+  become: true
+  become_user: "{{ hermes_agent_user }}"
+  ansible.builtin.command:
+    argv: ["{{ hermes_agent_bin }}", "update", "--yes"]
+    chdir: "{{ hermes_agent_home }}"
+  environment:
+    HOME: "{{ hermes_agent_home }}"
+  changed_when: true

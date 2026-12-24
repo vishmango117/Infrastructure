@@ -23,9 +23,8 @@ Order for one guest: Terraform Stack, then inventory generation, then the playbo
 | remote-access | yes | docker | rustdesk |
 | finance | yes | docker | none yet (deployed from its own repository) |
 | k3s-main | yes | k3s_server, k3s_agent | none (workloads are out of scope) |
-| ai-sandbox-01 (DSH stack) | yes | dsh_stack | none; only `ai_sandbox_01` gets `dsh_stack`, on rootful Podman (see `docs/dsh-stack.md`) |
+| ai-sandbox-01 (DSH stack + Hermes Agent) | yes | dsh_stack (Hermes: native install, no Docker role) | `dsh_stack` on rootful Podman (see `docs/dsh-stack.md`); `hermes_agent` (tag `hermes`, hostname-scoped to `ai_sandbox_01` in `site.yml`) runs Hermes natively as the `hermes` account |
 | controller, data-platform, dev-sandbox, ai-sandbox | yes | not described yet | not described yet |
-| ai-sandbox-02 (Hermes Agent) | yes | docker | hermes (hostname-scoped in `site.yml`; shares the `ai_sandbox` group) |
 | ai-sandbox-03 (Rakazo) | yes | docker, tailscale | rakazo (hostname-scoped in `site.yml`; shares the `ai_sandbox` group; see `docs/rakazo.md`) |
 | pbs (Proxmox Backup Server, Debian 13) | yes | pbs | none |
 | monitoring (`monitoring-01`) | yes | docker | observability (Prometheus, blackbox, Proxmox and PBS exporters, Grafana; see `docs/monitoring.md`); not a Live VM |

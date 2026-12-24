@@ -1,0 +1,8 @@
+[Unit]
+Description=Rate-limit SSH connections arriving over the tailnet
+After=tailscaled.service
+Wants=tailscaled.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ts-ssh-limit.sh

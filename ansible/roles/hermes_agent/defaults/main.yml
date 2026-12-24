@@ -1,13 +1,45 @@
 ---
-# Non-secret defaults; secrets come from group_vars/all/private.yml.
-hermes_admin_user: administrator
-hermes_project_dir: /srv/services/hermes
-hermes_data_dir: /srv/services/hermes/data
-hermes_dashboard_port: 9119
-hermes_dashboard_host: "0.0.0.0"
-hermes_dashboard_username: operator
-# The strata gateway rejects `medium` (it accepts low/high/max), so the effort is declared.
-hermes_reasoning_effort: high
-hermes_api_server_enabled: false
-hermes_api_server_host: "0.0.0.0"
-hermes_api_server_port: 8642
+# Native Hermes Agent on the shared AI-sandbox guest (ai_sandbox_01), run by its own account.
+hermes_agent_user: hermes
+hermes_agent_home: "/home/{{ hermes_agent_user }}"
+hermes_agent_bin: "{{ hermes_agent_home }}/.local/bin/hermes"
+hermes_agent_hermes_home: "{{ hermes_agent_home }}/.hermes"
+
+# Declared model settings; the real values live in the gitignored host_vars/ai_sandbox_01.yml.
+hermes_agent_provider: deepseek
+hermes_agent_model: deepseek-flash
+hermes_agent_model_base_url: https://api.deepseek.com/v1
+# Optional; skipped when empty (provider default).
+hermes_agent_api_mode: ""
+hermes_agent_reasoning_effort: ""
+# Standard provider env var name written to the Hermes secrets file.
+hermes_agent_api_key_env: DEEPSEEK_API_KEY
+
+# Resource ceiling for every process of the Hermes account (systemd user slice drop-in).
+hermes_agent_memory_max: 3G
+hermes_agent_cpu_weight: 50
+
+# Rate-limit SSH arriving over the tailnet. Tailscale's ts-input chain accepts tailscale0
+# before ufw, so the role inserts a small iptables chain ahead of it (kept by a timer).
+hermes_agent_tailnet_ssh_limit: true
+hermes_agent_tailnet_ssh_limit_seconds: 30
+hermes_agent_tailnet_ssh_limit_hits: 6
+
+# The Role public key (from ~/.ssh/HomeServer/hermes.pub on the controller), set in host_vars.
+hermes_agent_ssh_public_key: ""
+
+hermes_agent_install_url: https://hermes-agent.nousresearch.com/install.sh
+hermes_agent_installer_path: /var/tmp/hermes-install.sh
+hermes_agent_backup_dir: /var/backups/hermes
+
+# Declared configuration written through `hermes config set`. Entries with an empty value are skipped.
+hermes_agent_config_values:
+  - {key: model.provider, value: "{{ hermes_agent_provider }}"}
+  - {key: model.default, value: "{{ hermes_agent_model }}"}
+  - {key: model.base_url, value: "{{ hermes_agent_model_base_url }}"}
+  - {key: model.api_mode, value: "{{ hermes_agent_api_mode }}"}
+  - {key: terminal.backend, value: local}
+  - {key: agent.reasoning_effort, value: "{{ hermes_agent_reasoning_effort }}"}
+
+# Explicit opt-in for the tagged upgrade path (tasks/upgrade.yml).
+hermes_agent_upgrade: false

@@ -41,10 +41,8 @@ media_mounts_username: replace-me
 media_mounts_password: replace-me
 
 # Hermes Agent secrets. Copy to private.yml and fill in; never commit real values.
+# hermes_model_api_key is written to /home/hermes/.hermes/.env as the provider key (DEEPSEEK_API_KEY).
 hermes_model_api_key: replace-me
-hermes_dashboard_password: replace-me
-hermes_dashboard_secret: replace-me
-hermes_api_server_key: ""
 
 # Rakazo startup secrets (ai_sandbox_03). Generate each once with: openssl rand -hex 32
 # Never regenerate rakazo_encryption_key: stored model credentials become unreadable.

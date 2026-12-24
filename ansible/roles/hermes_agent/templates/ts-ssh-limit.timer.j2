@@ -1,0 +1,11 @@
+[Unit]
+Description=Reassert the tailnet SSH rate limit every minute
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=1min
+AccuracySec=5s
+Unit=ts-ssh-limit.service
+
+[Install]
+WantedBy=timers.target

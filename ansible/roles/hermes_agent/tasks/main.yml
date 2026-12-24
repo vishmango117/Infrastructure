@@ -1,15 +1,19 @@
 ---
-- name: Require model variables
+- name: Require Hermes variables
   ansible.builtin.assert:
     that:
-      - hermes_provider | length > 0
-      - hermes_model | length > 0
-      - hermes_model != "replace-me"
-      - hermes_model_base_url | length > 0
-    fail_msg: "Set hermes_provider, hermes_model and hermes_model_base_url in inventory/host_vars/ai_sandbox_02.yml."
+      - hermes_agent_provider | length > 0
+      - hermes_agent_model | length > 0
+      - hermes_agent_model != "replace-me"
+      - hermes_agent_model_base_url | length > 0
+      - hermes_agent_ssh_public_key | length > 0
+      - hermes_agent_memory_max | length > 0
+    fail_msg: >-
+      Set hermes_agent_provider, hermes_agent_model, hermes_agent_model_base_url, hermes_agent_ssh_public_key and
+      hermes_agent_memory_max in the gitignored inventory/host_vars/ai_sandbox_01.yml.
     quiet: true
 
-- name: Require model API key
+- name: Require the model API key
   ansible.builtin.assert:
     that:
       - hermes_model_api_key | length > 0
@@ -18,82 +22,222 @@
     quiet: true
   no_log: true
 
-- name: Require dashboard credentials
-  ansible.builtin.assert:
-    that:
-      - hermes_dashboard_password | length > 0
-      - hermes_dashboard_password != "replace-me"
-      - hermes_dashboard_secret | length > 0
-      - hermes_dashboard_secret != "replace-me"
-    fail_msg: "Set hermes_dashboard_password and hermes_dashboard_secret in the gitignored group_vars/all/private.yml."
-    quiet: true
-  no_log: true
+# --- Account and isolation -------------------------------------------------
 
-- name: Require API-server key only when enabled
-  ansible.builtin.assert:
-    that: not hermes_api_server_enabled or (hermes_api_server_key | length >= 8 and hermes_api_server_key != "replace-me")
-    fail_msg: "When hermes_api_server_enabled is true, set an API_SERVER_KEY of at least 8 characters in private.yml."
-    quiet: true
-  no_log: true
+- name: Create the Hermes account
+  ansible.builtin.user:
+    name: "{{ hermes_agent_user }}"
+    shell: /bin/bash
+    create_home: true
+    password: "!"
+    state: present
 
-- name: Create services project directory
+- name: Read the Hermes account uid
+  ansible.builtin.command: id -u "{{ hermes_agent_user }}"
+  register: hermes_agent_uid
+  changed_when: false
+  check_mode: false
+
+- name: Create the Hermes account's .ssh directory
   ansible.builtin.file:
-    path: "{{ hermes_project_dir }}"
+    path: "{{ hermes_agent_home }}/.ssh"
     state: directory
-    owner: "{{ hermes_admin_user }}"
-    group: "{{ hermes_admin_user }}"
-    mode: "0755"
-
-- name: Create Hermes data directory
-  ansible.builtin.file:
-    path: "{{ hermes_data_dir }}"
-    state: directory
-    owner: "{{ hermes_admin_user }}"
-    group: "{{ hermes_admin_user }}"
+    owner: "{{ hermes_agent_user }}"
+    group: "{{ hermes_agent_user }}"
     mode: "0700"
 
-- name: Read admin uid
-  ansible.builtin.command: id -u "{{ hermes_admin_user }}"
-  register: hermes_admin_uid
-  changed_when: false
-
-- name: Read admin gid
-  ansible.builtin.command: id -g "{{ hermes_admin_user }}"
-  register: hermes_admin_gid
-  changed_when: false
-
-# Seeded once: the container appends _config_version (and API_SERVER_KEY to .env) at
-# start, so re-rendering would fight it and never be idempotent. Delete the file to re-seed.
-- name: Render Hermes config
-  ansible.builtin.template:
-    src: config.yaml.j2
-    dest: "{{ hermes_data_dir }}/config.yaml"
-    owner: "{{ hermes_admin_user }}"
-    group: "{{ hermes_admin_user }}"
-    mode: "0644"
-    force: false
-
-- name: Render Hermes secrets
-  ansible.builtin.template:
-    src: env.j2
-    dest: "{{ hermes_data_dir }}/.env"
-    owner: "{{ hermes_admin_user }}"
-    group: "{{ hermes_admin_user }}"
+- name: Authorize the Hermes Role key
+  ansible.builtin.copy:
+    content: "{{ hermes_agent_ssh_public_key | trim }}\n"
+    dest: "{{ hermes_agent_home }}/.ssh/authorized_keys"
+    owner: "{{ hermes_agent_user }}"
+    group: "{{ hermes_agent_user }}"
     mode: "0600"
-    force: false
+
+- name: Restrict SSH for the Hermes account to key-only logins
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/99-hermes.conf
+    content: |
+      Match User {{ hermes_agent_user }}
+          PubkeyAuthentication yes
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Reload ssh
+
+- name: Install the tailnet SSH rate-limit script
+  ansible.builtin.template:
+    src: ts-ssh-limit.sh.j2
+    dest: /usr/local/sbin/ts-ssh-limit.sh
+    owner: root
+    group: root
+    mode: "0755"
+  when: hermes_agent_tailnet_ssh_limit | bool
+
+- name: Install the tailnet SSH rate-limit service and timer
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "/etc/systemd/system/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - {src: ts-ssh-limit.service.j2, dest: ts-ssh-limit.service}
+    - {src: ts-ssh-limit.timer.j2, dest: ts-ssh-limit.timer}
+  notify: Reload systemd manager configuration
+  when: hermes_agent_tailnet_ssh_limit | bool
+
+- name: Reload systemd before enabling the tailnet SSH rate-limit timer
+  ansible.builtin.meta: flush_handlers
+  when: hermes_agent_tailnet_ssh_limit | bool
+
+- name: Enable and start the tailnet SSH rate-limit timer
+  ansible.builtin.systemd_service:
+    name: ts-ssh-limit.timer
+    enabled: true
+    state: started
+  when: hermes_agent_tailnet_ssh_limit | bool
+
+- name: Apply the tailnet SSH rate-limit chain now
+  ansible.builtin.command: /usr/local/sbin/ts-ssh-limit.sh
+  changed_when: false
+  when: hermes_agent_tailnet_ssh_limit | bool
+
+- name: Create the Hermes account slice drop-in directory
+  ansible.builtin.file:
+    path: "/etc/systemd/system/user-{{ hermes_agent_uid.stdout }}.slice.d"
+    state: directory
+    mode: "0755"
+
+- name: Limit the Hermes account's memory and CPU share
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/user-{{ hermes_agent_uid.stdout }}.slice.d/50-hermes-limit.conf"
+    content: |
+      [Slice]
+      MemoryMax={{ hermes_agent_memory_max }}
+      CPUWeight={{ hermes_agent_cpu_weight }}
+    mode: "0644"
+  notify: Reload systemd manager configuration
+
+# --- Install ---------------------------------------------------------------
+
+- name: Download the Hermes installer
+  ansible.builtin.get_url:
+    url: "{{ hermes_agent_install_url }}"
+    dest: "{{ hermes_agent_installer_path }}"
+    mode: "0755"
+
+- name: Install Hermes Agent for the Hermes account
+  become: true
+  become_user: "{{ hermes_agent_user }}"
+  ansible.builtin.command:
+    argv:
+      - /bin/bash
+      - "{{ hermes_agent_installer_path }}"
+      - --skip-setup
+      - --non-interactive
+      - --skip-browser
+      - --skip-computer-use
+      - --no-gateway-service
+    creates: "{{ hermes_agent_bin }}"
+    chdir: "{{ hermes_agent_home }}"
+  environment:
+    HOME: "{{ hermes_agent_home }}"
+
+# --- Configuration ---------------------------------------------------------
+
+- name: Create the Hermes home directory
+  ansible.builtin.file:
+    path: "{{ hermes_agent_hermes_home }}"
+    state: directory
+    owner: "{{ hermes_agent_user }}"
+    group: "{{ hermes_agent_user }}"
+    mode: "0700"
+
+# The installer writes an example .env; change only our one key line inside it.
+- name: Record the model API key in the Hermes secrets file
+  ansible.builtin.lineinfile:
+    path: "{{ hermes_agent_hermes_home }}/.env"
+    regexp: "^{{ hermes_agent_api_key_env }}="
+    line: "{{ hermes_agent_api_key_env }}={{ hermes_model_api_key }}"
+    create: true
+    owner: "{{ hermes_agent_user }}"
+    group: "{{ hermes_agent_user }}"
+    mode: "0600"
   no_log: true
 
-- name: Render Hermes compose file
-  ansible.builtin.template:
-    src: compose.yml.j2
-    dest: "{{ hermes_project_dir }}/compose.yml"
-    owner: "{{ hermes_admin_user }}"
-    group: "{{ hermes_admin_user }}"
-    mode: "0644"
+- name: Build the declared Hermes configuration list
+  ansible.builtin.set_fact:
+    hermes_agent_declared_config: "{{ hermes_agent_config_values | selectattr('value') | list }}"
 
-- name: Start Hermes compose project
-  community.docker.docker_compose_v2:
-    project_src: "{{ hermes_project_dir }}"
-    files:
-      - compose.yml
-    state: present
+- name: Read current Hermes configuration values
+  become: true
+  become_user: "{{ hermes_agent_user }}"
+  ansible.builtin.command:
+    argv: ["{{ hermes_agent_bin }}", "config", "get", "{{ item.key }}", "--raw"]
+  environment:
+    HOME: "{{ hermes_agent_home }}"
+    HERMES_HOME: "{{ hermes_agent_hermes_home }}"
+  loop: "{{ hermes_agent_declared_config }}"
+  register: hermes_agent_config_before
+  changed_when: false
+  failed_when: false
+
+- name: Set missing or different Hermes configuration values
+  become: true
+  become_user: "{{ hermes_agent_user }}"
+  ansible.builtin.command:
+    argv: ["{{ hermes_agent_bin }}", "config", "set", "{{ item.item.key }}", "{{ item.item.value }}"]
+  environment:
+    HOME: "{{ hermes_agent_home }}"
+    HERMES_HOME: "{{ hermes_agent_hermes_home }}"
+  loop: "{{ hermes_agent_config_before.results }}"
+  when: (item.stdout | default('') | trim) != (item.item.value | trim)
+  changed_when: true
+
+# --- Gateway service (user service of the Hermes account, with linger) -----
+
+- name: Keep the Hermes account's user services running at boot
+  ansible.builtin.command: loginctl enable-linger "{{ hermes_agent_user }}"
+  changed_when: false
+
+- name: Install, enable and start the Hermes gateway user service
+  become: true
+  become_user: "{{ hermes_agent_user }}"
+  ansible.builtin.command:
+    argv:
+      - "{{ hermes_agent_bin }}"
+      - gateway
+      - install
+      - --start-now
+      - --start-on-login
+  environment:
+    HOME: "{{ hermes_agent_home }}"
+    HERMES_HOME: "{{ hermes_agent_hermes_home }}"
+    XDG_RUNTIME_DIR: "/run/user/{{ hermes_agent_uid.stdout }}"
+  register: hermes_agent_gateway_install
+  changed_when: "'already installed' not in hermes_agent_gateway_install.stdout"
+
+- name: Read the Hermes gateway service state
+  ansible.builtin.systemd_service:
+    name: hermes-gateway.service
+    scope: user
+  become: true
+  become_user: "{{ hermes_agent_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ hermes_agent_uid.stdout }}"
+  register: hermes_agent_gateway_status
+
+- name: Require the Hermes gateway service to be active
+  ansible.builtin.assert:
+    that: (hermes_agent_gateway_status.status.ActiveState | default('')) == 'active'
+    fail_msg: "hermes-gateway.service is not active; see journalctl --user -u hermes-gateway -n 50"
+    quiet: true
+  when: not ansible_check_mode
+
+# --- Deliberate upgrade (skipped unless hermes_agent_upgrade is true) -----------
+
+- name: Run the deliberate upgrade path
+  ansible.builtin.import_tasks: upgrade.yml
+  when: hermes_agent_upgrade | bool

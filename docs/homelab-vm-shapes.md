@@ -37,6 +37,10 @@ Memory is fixed (no balloon) on new guests, so check the node's free memory befo
 
 A throwaway guest with a smaller disk than any Profile (the `cs-test` Stack uses 4 cores, 6144 MB, 32 GB) sets `cores`, `memory` and `disk_size` explicitly instead of editing a Profile. Changing a shared Profile resizes every imported guest that uses it: a Live VM's disk cannot shrink, so a Profile change must wait until no Live VM depends on it. Disk growth later is possible; shrinking is not.
 
+### A guest shared by two workloads (`ai-sandbox-01`)
+
+`ai-sandbox-01` runs the DSH stack and Hermes Agent on one 8 vCPU, 8192 MB, 64 GB guest (set explicitly; variables `cores`, `memory`, `disk_size` in the Stack). Its resource budget is recorded in `docs/operations-runbook.md`, section "Growing a shared guest": grow it only through the Stack variables, after the measured memory, disk or load thresholds are breached and node headroom has been checked. Hermes is capped separately by `hermes_agent_memory_max` (3 GiB) in its systemd user slice.
+
 ## Example
 
 ```hcl

@@ -41,7 +41,7 @@ ansible-playbook playbooks/baseline.yml --tags admin --limit standard_vms --ask-
 - A **Live VM** (a hand-built guest) refuses a real run unless `-e live_apply=true`. Run `--check --diff` first.
 - Work one guest at a time. Never reset a host firewall.
 - A new guest runs twice. The second run must report `changed=0`.
-- Host variables beat group variables. Hermes variables sit in `host_vars/ai_sandbox_02.yml` for that reason.
+- Host variables beat group variables. Hermes variables (`hermes_agent_*`) sit in `host_vars/ai_sandbox_01.yml` for that reason.
 - Secrets use `no_log: true`. Use `-vvv` with care.
 
 ## Gotchas found here

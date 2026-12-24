@@ -1,0 +1,19 @@
+---
+# Copy to ai_sandbox_01.yml (gitignored) and fill in.
+# Hermes Agent runs natively on the shared DSH guest (ai-sandbox-01) as the unprivileged `hermes`
+# account. Secrets stay in group_vars/all/private.yml (hermes_model_api_key).
+hermes_agent_provider: deepseek
+hermes_agent_model: deepseek-flash
+hermes_agent_model_base_url: https://api.deepseek.com/v1
+# Standard env var name Hermes reads for this provider; written to ~hermes/.hermes/.env.
+hermes_agent_api_key_env: DEEPSEEK_API_KEY
+# Optional provider override (e.g. anthropic_messages) and reasoning effort; empty = provider default.
+hermes_agent_api_mode: ""
+hermes_agent_reasoning_effort: ""
+# Ceiling for every process of the Hermes account.
+hermes_agent_memory_max: 3G
+# Public half of ~/.ssh/HomeServer/hermes on the controller (comment hermes-role).
+hermes_agent_ssh_public_key: "ssh-ed25519 AAAA...replace-me hermes-role"
+
+# SSH: plain allow for LAN clients (Desktop and other devices), rate limit on the tailnet.
+baseline_ssh_rule: allow

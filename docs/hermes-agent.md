@@ -1,57 +1,90 @@
 # Hermes Agent
 
-A dedicated Standard VM Role for Nous Research's Hermes Agent. Terraform creates the guest from the Golden image; Ansible deploys the gateway and dashboard as one Docker Compose service.
+Nous Research's Hermes Agent, installed natively on the shared AI-sandbox guest (`ai-sandbox-01`, the DSH host) and run by its own unprivileged account. Hermes Desktop on the operator's Mac connects to the gateway over SSH. No new network listener is opened.
 
 ## Inputs
 
 The real values live in gitignored files; committed files contain placeholders only.
 
-- `terraform/homelab/stacks/ai-sandbox-02/terraform.tfvars`: Proxmox endpoint/token, node, VM ID, name, Golden image template ID, MAC, static IPv4 address, gateway, DNS and SSH keys.
-- `ansible/inventory/host_vars/ai_sandbox_02.yml`: image tag, provider, model, base URL, dashboard username/port and API-server switch.
-- `ansible/inventory/group_vars/all/private.yml`: `hermes_model_api_key`, `hermes_dashboard_password`, `hermes_dashboard_secret`, optional `hermes_api_server_key`.
+- `ansible/inventory/host_vars/ai_sandbox_01.example.yml` → `host_vars/ai_sandbox_01.yml` (gitignored): `hermes_agent_provider`, `hermes_agent_model`, `hermes_agent_model_base_url`, `hermes_agent_api_key_env`, optional `hermes_agent_api_mode` / `hermes_agent_reasoning_effort`, `hermes_agent_memory_max`, `hermes_agent_ssh_public_key`.
+- `ansible/inventory/group_vars/all/private.yml`: `hermes_model_api_key` (the provider key; written to the Hermes account's `.env`).
+- `~/.ssh/HomeServer/hermes{.pub}` on the controller: the Hermes Role key pair. The private half stays on the controller and the Mac; only the public half is written to the guest.
 - `ansible/inventory/connection.yml`: the `ai_sandbox` group SSH user and key.
 
-## Create
+## Configure on the shared guest
 
-1. Copy the Stack's `terraform.tfvars.example` to `terraform.tfvars` and fill it.
-2. `terraform init -backend=false`, `terraform validate`, then plan the new Stack. The plan adds exactly one guest (4 cores, 8192 MB, 32 GB) and changes nothing else.
-3. Apply; the first apply waits for the guest agent, which Baseline installs, so run the playbook from the controller at the same time. Verify the guest boots, cloud-init creates `administrator`, the static address, and SSH with the Role key.
-4. Run `python3 ansible/inventory/generate.py`; the host appears as `ai_sandbox_02` in the `ai_sandbox` group (a Live VM, so real runs pass `-e live_apply=true`).
-5. From the controller, `ansible-playbook playbooks/site.yml --limit ai_sandbox_02 -e live_apply=true --diff`.
+The `ai_sandbox_01` guest already exists (Stack `ai-sandbox-01`) and runs DSH. The `hermes_agent` role is scoped to `ai_sandbox_01` and tagged `hermes`, so a run touches only Hermes tasks and never re-runs `dsh_stack`, Docker or Baseline:
 
-## Configure
+```sh
+ansible-playbook playbooks/site.yml --limit ai_sandbox_01 --tags hermes --check --diff
+ansible-playbook playbooks/site.yml --limit ai_sandbox_01 --tags hermes -e live_apply=true
+```
 
-`site.yml` runs Baseline, then Docker, then the `hermes_agent` role. The role:
+The role:
 
-- creates `/srv/services/hermes/data` owned by `administrator` (0700);
-- renders `config.yaml`, `.env` (0600) and `compose.yml`;
-- maps the admin uid/gid into `HERMES_UID` / `HERMES_GID`;
-- sets `agent.reasoning_effort` from `hermes_reasoning_effort`; some gateways reject `medium`, so the default is `high`;
-- starts `docker compose up -d`.
+- creates the local account `hermes` (no sudo, no `docker`, `podman`, `adm` or `lxd` groups) with its own `.ssh` directory and the Role public key;
+- adds `/etc/ssh/sshd_config.d/99-hermes.conf` so `hermes` logs in with a key only;
+- creates `/etc/systemd/system/user-<uid>.slice.d/50-hermes-limit.conf` with `MemoryMax` and `CPUWeight`, capping every process of the account;
+- downloads and runs the official installer as `hermes` (`--skip-setup --non-interactive --no-gateway-service`); the launcher lands in `/home/hermes/.local/bin/hermes` and state in `/home/hermes/.hermes`;
+- seeds `/home/hermes/.hermes/.env` (0600, once) with the provider key under `hermes_agent_api_key_env`;
+- sets the declared keys with `hermes config set` (`model.provider`, `model.default`, `model.base_url`, optional `model.api_mode`, `terminal.backend`, optional `agent.reasoning_effort`), skipping values that already match;
+- installs the system service with `hermes gateway install --system --run-as-user hermes --start-now --start-on-login` and requires `hermes-gateway.service` to be running.
 
-The dashboard is enabled with basic auth and published on 9119. The API server is off unless `hermes_api_server_enabled` and an `API_SERVER_KEY` of at least 8 characters are set.
-
-`config.yaml` and `.env` are seeded once and belong to Hermes afterwards: the container appends `_config_version` and an `API_SERVER_KEY` at start, so a re-run leaves them alone and reports no change. To apply a changed model, key or port, delete that file on the guest and re-run the role.
+DSH is untouched: same containers, same firewall rules, same tailnet identity. `.env` is seed-once (Hermes edits it at runtime); delete it to re-seed.
 
 ## Verify
 
-- `docker compose ps` shows `hermes` running.
-- `curl -s http://<guest>:9119/api/status` returns `auth_required: true` and lists `basic`.
-- An unauthenticated dashboard request gets the login/refusal page; an authenticated request loads.
-- A chat turn in the dashboard returns a response from the declared model.
-- Re-running the role reports no changed tasks; reboot restores the container.
+Run as the `hermes` account (or through `sudo -iu hermes`):
+
+- `/home/hermes/.local/bin/hermes chat -q "Reply with the model name"` returns a reply from the declared model without prompting.
+- `systemctl status hermes-gateway.service` shows it active; `journalctl -u hermes-gateway -n 50` is clean.
+- Every socket owned by `hermes` in `ss -ltnp` is bound to loopback; `ufw status` is unchanged.
+- `sudo -u hermes sudo -n true`, `sudo -u hermes podman ps` and `sudo -u hermes docker ps` are all refused; `systemctl show user-<uid>.slice -p MemoryMax` shows the ceiling.
+- A second role run reports `changed=0`; a reboot brings the gateway back without a login.
+
+## Connect from Hermes Desktop (Mac)
+
+Desktop attaches to the guest's own gateway over SSH. No webapp, dashboard or browser is served.
+
+1. On the controller, the Hermes Role public key is in `~/.ssh/HomeServer/hermes.pub` (the Mac holds the same pair in `~/.ssh/HomeServer/hermes`).
+2. The Mac's `~/.ssh/config` holds two LAN-first aliases (generated by the `lan-first-tailnet-second` managed block, plus the static blocks):
+- `aisandbox01-hermes` (LAN) / `ts-aisandbox01-hermes` (tailnet): `User hermes`, `IdentityFile ~/.ssh/HomeServer/hermes`, shared `ControlMaster auto`, `ControlPath ~/.ssh/cm-%r-%n-%p`, `ControlPersist 10m`.
+- `aisandbox01` (LAN): admin alias, `User administrator`, `IdentityFile ~/.ssh/HomeServer/ai_sandbox`. Away from home use `ts-ai-sandbox-01`.
+
+`ControlMaster` still helps for Desktop's several SSH sessions. The guest allows SSH from the LAN by plain rule
+(`baseline_ssh_rule: allow` in host_vars, so any LAN client such as an iPad works and DHCP changes don't matter), and
+rate-limits SSH from the tailnet (`100.64.0.0/10`). Tailscale's `ts-input` chain accepts `tailscale0` before ufw, so a
+ufw rule cannot rate-limit tailnet SSH; the `hermes_agent` role installs `/usr/local/sbin/ts-ssh-limit.sh`, a `TS_SSH_LIMIT`
+chain jumped at the top of INPUT before `ts-input` (6 new connections in 30 s per source, then REJECT), and a
+`ts-ssh-limit.timer` that reasserts it every minute if `tailscaled` or ufw rebuilds the chains.
+
+Run `ssh aisandbox01-hermes` for Hermes and `ssh aisandbox01` for admin. Never pass the bare MagicDNS name `aisandbox01`: it resolves to the tailnet address with the macOS user name, which sshd rejects as an invalid user, and the guest's fail2ban sshd jail bans the Mac's tailnet IP after 5 failed logins (unban on the guest with `sudo fail2ban-client set sshd unbanip <mac-tailnet-address>`).
+
+3. In Hermes Desktop: Settings → Machines → Add connection → **SSH**, `hermes@aisandbox01-hermes:22`, name `aisandbox01`, Hermes path blank (auto-detect). Press **Test**; it should report reachable.
+4. Open a chat on `aisandbox01` and confirm the host and user are the guest and `hermes`.
+
+Fallback if Desktop's SSH client ignores `~/.ssh/config`: use `hermes@ts-aisandbox01-hermes:22` (tailnet alias) while the Mac's Tailscale is on.
 
 ## Upgrade
 
-The image tag is explicit; `stable` is the placeholder, and a versioned tag or digest is the production pin. Before changing the tag, back up `/srv/services/hermes/data`, then re-run the role. The data mount keeps sessions, skills and config across the image change.
+Upgrades are deliberate and always preceded by an archive of the Hermes home directory:
+
+```sh
+ansible-playbook playbooks/site.yml --limit ai_sandbox_01 --tags hermes -e live_apply=true -e hermes_agent_upgrade=true
+```
+
+This archives `/home/hermes/.hermes` to `/var/backups/hermes/` on the guest, then runs `hermes update --yes` as `hermes`. Sessions, skills and memory survive.
 
 ## Rollback
 
-Archive `/srv/services/hermes/data`, then destroy only the `ai-sandbox-02` Stack. Do not destroy other Stacks; the new guest is additive and not a Live VM.
+1. `systemctl disable --now hermes-gateway.service` and remove `/etc/systemd/system/hermes-gateway.service`.
+2. Archive `/home/hermes/.hermes` to the controller's `~/backups/`.
+3. `userdel -r hermes`, remove `/etc/ssh/sshd_config.d/99-hermes.conf` and the slice drop-in, run `systemctl daemon-reload` and reload `ssh`.
+4. Remove the Desktop entry and the Mac `Host` block. DSH is never touched.
 
 ## Secrets and exposure
 
-- `.env` is mode 0600, owned by `administrator`; no real secret is committed.
-- Dashboard access is LAN-only, authenticated, and not tunnelled or publicly exposed.
-- API server, when enabled, is a deliberate exposure with a key and a firewall rule; it is not part of the default deployment. Turning it off again means deleting `config.yaml` / `.env` (they are seed-once), re-running the role, and deleting the 8642 rule by hand because the baseline role only adds rules.
-- Data backup is required before an upgrade or destructive reset; backup coverage belongs to the storage work.
+- The provider key lives only in `~/.hermes/.env` of the `hermes` account (0600) and in the controller's gitignored `private.yml`; nothing is committed.
+- No new listener: the gateway is reached through Desktop's SSH connection; no dashboard, webapp, Tailscale Serve or public tunnel is created.
+- The account has open outbound network and file read access like any local user; it cannot change DSH, its containers or the firewall.
+- The Hermes home directory is backed up by the archive taken before upgrades, and by PBS if the guest is in a backup job.

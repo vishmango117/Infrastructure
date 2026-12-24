@@ -1,0 +1,22 @@
+#!/bin/sh
+# Rate-limit new SSH connections from the tailnet: {{ hermes_agent_tailnet_ssh_limit_hits }} per {{ hermes_agent_tailnet_ssh_limit_seconds }} s per source.
+# Tailscale's ts-input chain accepts tailscale0 before ufw's chains run, so this chain is
+# jumped from INPUT ahead of it. ts-ssh-limit.timer re-runs this every minute in case
+# tailscaled or ufw rebuilds the INPUT chain. Managed by Ansible (hermes_agent role).
+set -eu
+
+CHAIN="TS_SSH_LIMIT"
+iptables -w -N "$CHAIN" 2>/dev/null || true
+iptables -w -F "$CHAIN"
+iptables -w -A "$CHAIN" -i tailscale0 -s 100.64.0.0/10 -p tcp --dport 22 \
+  -m conntrack --ctstate NEW -m recent --name TS_SSH --mask 255.255.255.255 --rsource --set
+iptables -w -A "$CHAIN" -i tailscale0 -s 100.64.0.0/10 -p tcp --dport 22 \
+  -m conntrack --ctstate NEW -m recent --name TS_SSH --mask 255.255.255.255 --rsource \
+  --update --seconds {{ hermes_agent_tailnet_ssh_limit_seconds }} --hitcount {{ hermes_agent_tailnet_ssh_limit_hits }} \
+  -j REJECT --reject-with icmp-port-unreachable
+
+# Keep the jump at the top of INPUT, before Tailscale's own ts-input jump.
+if [ "$(iptables -w -S INPUT | sed -n 2p)" != "-A INPUT -j $CHAIN" ]; then
+    iptables -w -D INPUT -j "$CHAIN" 2>/dev/null || true
+    iptables -w -I INPUT 1 -j "$CHAIN"
+fi

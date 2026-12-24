@@ -51,19 +51,20 @@
 
 # The Hermes and Rakazo hosts sit in ai_sandbox for their label; scope the roles by hostname so neither
 # the DSH stack nor Docker lands on the wrong guest.
-- name: Docker for the Hermes and Rakazo hosts
+- name: Docker for the Rakazo host
   hosts: ai_sandbox
   become: true
   roles:
     - role: docker
-      when: inventory_hostname in ['ai_sandbox_02', 'ai_sandbox_03']
+      when: inventory_hostname in ['ai_sandbox_03']
 
 - name: Hermes Agent
   hosts: ai_sandbox
   become: true
+  tags: [hermes]
   roles:
     - role: hermes_agent
-      when: inventory_hostname == 'ai_sandbox_02'
+      when: inventory_hostname == 'ai_sandbox_01'
 
 # Tailscale runs on the Rakazo test guest, the jumpbox, the two DNS resolvers, the
 # media guest, the monitoring guest and the Keycloak guest. Order matters: Baseline, Docker, then Tailscale. The resolvers must

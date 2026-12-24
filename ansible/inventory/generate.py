@@ -42,12 +42,11 @@ ROLE_GROUPS = {
     "cs-test": "cs_test",
     "ai-sandbox": "ai_sandbox",
     "ai-sandbox-01": "ai_sandbox",
-    "ai-sandbox-02": "ai_sandbox",
     "ai-sandbox-03": "ai_sandbox",
     "bastion": "bastion",
     "pbs": "pbs",
-    "keycloak": "keycloak",
     "monitoring": "monitoring",
+    "keycloak": "keycloak",
 }
 EXCLUDED = {"firewall", "windows-desktop", "templates", "templates-second-node"}
 # Guests that hold no data of their own and are rebuilt freely, so they are not protected as Live VMs.

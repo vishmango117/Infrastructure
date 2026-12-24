@@ -1,0 +1,9 @@
+---
+- name: Reload systemd manager configuration
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Reload ssh
+  ansible.builtin.service:
+    name: ssh
+    state: reloaded
